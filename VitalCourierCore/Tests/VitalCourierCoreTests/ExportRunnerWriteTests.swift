@@ -579,7 +579,7 @@ import Testing
     _ = await run(makeRunner(store: store, health: health, destination: destination, formats: formats))
 
     let json = destination.text(at: "Vital Courier/json/time-in-daylight/2026-09.json")
-    #expect(json?.contains("\"value\":1800") == true)
+    #expect(json?.contains("\"value\":1800}") == true)
     #expect(json?.contains("\"unit\":\"s\"") == true)
     #expect(
       destination.text(at: "Vital Courier/csv/time-in-daylight/2026-09.csv")?.contains(",1800.0,s,") == true)
@@ -609,7 +609,7 @@ import Testing
         == true)
     // The raw files keep 10.99 and the count unit, while the note rounds to one decimal.
     let augustJSON = destination.text(at: "Vital Courier/json/breathing-disturbances/2026-08.json")
-    #expect(augustJSON?.contains("\"value\":10.99") == true)
+    #expect(augustJSON?.contains("\"value\":10.99}") == true)
     #expect(augustJSON?.contains("\"unit\":\"count\"") == true)
     #expect(
       destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-08.csv")?.contains(",10.99,count,") == true)
