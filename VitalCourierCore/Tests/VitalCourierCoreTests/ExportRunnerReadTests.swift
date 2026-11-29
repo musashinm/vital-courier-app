@@ -162,6 +162,43 @@ import Testing
     #expect(try store.dailyValues(day: day("2026-09-27"))[.wristTemperature] == DailyValue(value: 35.1))
   }
 
+  @Test func aBreathingDisturbancesNightCountsOnItsWakeDayOnly() async throws {
+    // 23:40 on the 26th to 07:10 on the 27th, Sao Paulo time (Time in Daylight and Breathing Disturbances Spec, Day assignment).
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await health.queue(
+      HealthChanges(added: [
+        makeSample(
+          type: .breathingDisturbances, start: "2026-09-27T02:40:00Z", end: "2026-09-27T10:10:00Z",
+          value: .quantity(2.4))
+      ]), for: .breathingDisturbances)
+
+    _ = await makeRunner(store: store, health: health).run(trigger: .observerWake, options: .forTrigger(.observerWake))
+    {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.breathingDisturbances] == DailyValue(value: 2.4))
+    #expect(try store.dailyValues(day: day("2026-09-26"))[.breathingDisturbances] == nil)
+  }
+
+  @Test func twoBreathingDisturbancesSamplesOnOneWakeDayKeepTheLatestEnd() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await health.queue(
+      HealthChanges(added: [
+        makeSample(
+          type: .breathingDisturbances, start: "2026-09-27T02:40:00Z", end: "2026-09-27T10:10:00Z",
+          value: .quantity(2.4)),
+        makeSample(
+          type: .breathingDisturbances, start: "2026-09-27T05:00:00Z", end: "2026-09-27T08:00:00Z",
+          value: .quantity(3.1)),
+      ]), for: .breathingDisturbances)
+
+    _ = await makeRunner(store: store, health: health).run(trigger: .observerWake, options: .forTrigger(.observerWake))
+    {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.breathingDisturbances] == DailyValue(value: 2.4))
+  }
+
   @Test func weightUsesTheLatestSampleOfTheDay() async throws {
     let store = try LocalStore.inMemory()
     let health = FakeHealthSource()
@@ -659,6 +696,22 @@ import Testing
     {}
 
     #expect(try store.dailyValues(day: day("2026-09-27")) == [.standMinutes: DailyValue(value: 143.9)])
+  }
+
+  @Test func aDaylightDayStoresTheStatisticSumInMinutes() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await health.queue(
+      HealthChanges(added: [
+        makeSample(
+          type: .timeInDaylight, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:40:00Z", value: .quantity(2400))
+      ]), for: .timeInDaylight)
+    await health.setStatistic(37.9, for: .timeInDaylight, day: day("2026-09-27"))
+
+    _ = await makeRunner(store: store, health: health).run(trigger: .observerWake, options: .forTrigger(.observerWake))
+    {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27")) == [.timeInDaylight: DailyValue(value: 37.9)])
   }
 
   @Test func aCardioFitnessDayStoresTheStatisticAverage() async throws {

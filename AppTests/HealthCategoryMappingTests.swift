@@ -13,6 +13,7 @@ import VitalCourierCore
     #expect(HealthType.restingEnergy.category == .activity)
     #expect(HealthType.flightsClimbed.category == .activity)
     #expect(HealthType.standMinutes.category == .activity)
+    #expect(HealthType.timeInDaylight.category == .otherData)
     #expect(HealthType.heartRateVariability.category == .heart)
     #expect(HealthType.cardioFitness.category == .heart)
     #expect(HealthType.walkingSpeed.category == .mobility)
@@ -28,6 +29,7 @@ import VitalCourierCore
     #expect(HealthType.heartRate.category == .heart)
     #expect(HealthType.respiratoryRate.category == .respiratory)
     #expect(HealthType.bloodOxygen.category == .respiratory)
+    #expect(HealthType.breathingDisturbances.category == .respiratory)
     #expect(HealthType.sleep.category == .sleep)
     #expect(HealthType.bloodGlucose.category == .vitals)
   }
@@ -50,7 +52,8 @@ import VitalCourierCore
     for category in HealthCategory.allCases {
       #expect(category.symbolName == expectedSymbols[category], "\(category)")
       let currentTypeSymbols = HealthType.allCases.filter { $0.category == category }.map(\.symbolName)
-      if !currentTypeSymbols.isEmpty {
+      // Other Data is a grab-bag category; its generic symbol isn't meant to match a type (Time in Daylight and Breathing Disturbances Spec, UI and copy).
+      if !currentTypeSymbols.isEmpty && category != .otherData {
         #expect(currentTypeSymbols.contains(category.symbolName), "\(category)")
       }
     }
@@ -58,11 +61,11 @@ import VitalCourierCore
 
   @Test func pendingFixtureMapsEveryIdentifierOnce() {
     let allIdentifiers = pendingIdentifiersByCategory.values.flatMap { $0 }
-    #expect(allIdentifiers.count == 170)
-    #expect(Set(allIdentifiers).count == 170)
+    #expect(allIdentifiers.count == 168)
+    #expect(Set(allIdentifiers).count == 168)
     let expectedCounts: [HealthCategory: Int] = [
       .activity: 26, .bodyMeasurements: 7, .cycleTracking: 15, .hearing: 6, .heart: 13, .mentalWellbeing: 2,
-      .mobility: 8, .nutrition: 39, .respiratory: 5, .sleep: 0, .symptoms: 39, .vitals: 1, .otherData: 9,
+      .mobility: 8, .nutrition: 39, .respiratory: 4, .sleep: 0, .symptoms: 39, .vitals: 1, .otherData: 8,
     ]
     for category in HealthCategory.allCases {
       #expect(pendingIdentifiersByCategory[category]?.count == expectedCounts[category], "\(category)")
@@ -72,7 +75,8 @@ import VitalCourierCore
       "walkingHeartRateAverage", "heartRate", "respiratoryRate", "oxygenSaturation", "sleepAnalysis", "bloodGlucose",
       "activeEnergyBurned", "distanceWalkingRunning", "heartRateVariabilitySDNN", "basalEnergyBurned", "flightsClimbed",
       "appleStandTime", "vo2Max", "walkingSpeed", "appleSleepingWristTemperature",
-      "walkingStepLength", "walkingAsymmetryPercentage", "walkingDoubleSupportPercentage",
+      "walkingStepLength", "walkingAsymmetryPercentage", "walkingDoubleSupportPercentage", "timeInDaylight",
+      "appleSleepingBreathingDisturbances",
     ]
     #expect(Set(allIdentifiers).isDisjoint(with: currentIdentifiers))
   }
@@ -93,7 +97,7 @@ import VitalCourierCore
     #expect(category(of: "bloodPressureSystolic") == .heart)
     #expect(HealthType.cardioFitness.category == .heart)
     #expect(category(of: "underwaterDepth") == .activity)
-    #expect(category(of: "appleSleepingBreathingDisturbances") == .respiratory)
+    #expect(HealthType.breathingDisturbances.category == .respiratory)
     #expect(HealthType.wristTemperature.category == .bodyMeasurements)
     #expect(category(of: "numberOfTimesFallen") == .otherData)
     #expect(category(of: "bodyTemperature") == .vitals)

@@ -55,9 +55,10 @@ extension HealthType {
     case .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime: .mobility
     case .menstrualFlow, .spotting: .cycleTracking
     case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness: .heart
-    case .respiratoryRate, .bloodOxygen: .respiratory
+    case .respiratoryRate, .bloodOxygen, .breathingDisturbances: .respiratory
     case .sleep: .sleep
     case .bloodGlucose: .vitals
+    case .timeInDaylight: .otherData
     }
   }
 }

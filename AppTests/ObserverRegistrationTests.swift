@@ -18,7 +18,7 @@ import VitalCourierCore
       \.sampleType)
     let on = ObserverRegistration.descriptors(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).map(
       \.sampleType)
-    #expect(off.count == 22)
+    #expect(off.count == 24)
     #expect(off.contains(HKQuantityType(.appleExerciseTime)))
     #expect(off.contains(HKQuantityType(.walkingHeartRateAverage)))
     #expect(off.contains(HKQuantityType(.heartRate)))
@@ -37,8 +37,10 @@ import VitalCourierCore
     #expect(off.contains(HKQuantityType(.walkingStepLength)))
     #expect(off.contains(HKQuantityType(.walkingAsymmetryPercentage)))
     #expect(off.contains(HKQuantityType(.walkingDoubleSupportPercentage)))
+    #expect(off.contains(HKQuantityType(.timeInDaylight)))
+    #expect(off.contains(HKQuantityType(.appleSleepingBreathingDisturbances)))
     #expect(!off.contains(HKCategoryType(.menstrualFlow)))
-    #expect(on.count == 24)
+    #expect(on.count == 26)
     #expect(on.contains(HKCategoryType(.menstrualFlow)))
     #expect(on.contains(HKCategoryType(.intermenstrualBleeding)))
   }

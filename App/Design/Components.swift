@@ -167,6 +167,7 @@ extension HealthType {
     case .restingEnergy: String(localized: "Resting energy")
     case .flightsClimbed: String(localized: "Flights climbed")
     case .standMinutes: String(localized: "Stand minutes")
+    case .timeInDaylight: String(localized: "Time in daylight")
     case .walkingSpeed: String(localized: "Walking speed")
     case .walkingStepLength: String(localized: "Walking step length")
     case .walkingAsymmetry: String(localized: "Walking asymmetry")
@@ -177,6 +178,7 @@ extension HealthType {
     case .heartRateVariability: String(localized: "Heart rate variability")
     case .cardioFitness: String(localized: "Cardio fitness")
     case .respiratoryRate: String(localized: "Respiratory rate")
+    case .breathingDisturbances: String(localized: "Breathing disturbances")
     case .bloodGlucose: String(localized: "Blood glucose")
     case .bloodOxygen: String(localized: "Blood oxygen")
     case .sleep: String(localized: "Sleep")
@@ -196,6 +198,7 @@ extension HealthType {
     case .restingEnergy: "flame.fill"
     case .flightsClimbed: "figure.stairs"
     case .standMinutes: "figure.stand"
+    case .timeInDaylight: "sun.max.fill"
     case .walkingSpeed: "figure.walk.motion"
     case .walkingStepLength: "figure.walk.motion"
     case .walkingAsymmetry: "figure.walk.motion"
@@ -206,6 +209,7 @@ extension HealthType {
     case .heartRateVariability: "heart.fill"
     case .cardioFitness: "heart.fill"
     case .respiratoryRate: "lungs.fill"
+    case .breathingDisturbances: "lungs.fill"
     case .bloodGlucose: "waveform.path.ecg.rectangle.fill"
     case .bloodOxygen: "lungs.fill"
     case .sleep: "bed.double.fill"

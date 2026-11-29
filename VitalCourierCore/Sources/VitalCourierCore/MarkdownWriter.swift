@@ -13,6 +13,8 @@ public struct DailySummary: Equatable, Sendable {
   public var flightsClimbed: Double?
   /// Minutes.
   public var standMinutes: Double?
+  /// Minutes: the day's sum.
+  public var timeInDaylightMinutes: Double?
   /// Kilometres per hour: the day's average.
   public var walkingSpeedKmh: Double?
   /// Centimetres: the day's average.
@@ -37,6 +39,8 @@ public struct DailySummary: Equatable, Sendable {
   public var respiratoryRate: Double?
   public var respiratoryRateMin: Double?
   public var respiratoryRateMax: Double?
+  /// Breathing disturbances: HealthKit's count, an estimated rate per hour of sleep. The night's sample, on its wake day.
+  public var breathingDisturbances: Double?
   /// mg/dL: the day's average, lowest and highest reading.
   public var bloodGlucoseMgDl: Double?
   public var bloodGlucoseMgDlMin: Double?
@@ -68,6 +72,7 @@ public struct DailySummary: Equatable, Sendable {
     restingEnergyKcal = values[.restingEnergy]?.value
     flightsClimbed = values[.flightsClimbed]?.value
     standMinutes = values[.standMinutes]?.value
+    timeInDaylightMinutes = values[.timeInDaylight]?.value
     walkingSpeedKmh = values[.walkingSpeed]?.value
     walkingStepLengthCm = values[.walkingStepLength]?.value
     // The stored values are HealthKit's 0–1 fractions; the note reads in percent.
@@ -85,6 +90,7 @@ public struct DailySummary: Equatable, Sendable {
     respiratoryRate = values[.respiratoryRate]?.value
     respiratoryRateMin = values[.respiratoryRate]?.minimum
     respiratoryRateMax = values[.respiratoryRate]?.maximum
+    breathingDisturbances = values[.breathingDisturbances]?.value
     bloodGlucoseMgDl = values[.bloodGlucose]?.value
     bloodGlucoseMgDlMin = values[.bloodGlucose]?.minimum
     bloodGlucoseMgDlMax = values[.bloodGlucose]?.maximum
@@ -140,6 +146,7 @@ public enum MarkdownWriter {
     "vc_resting_energy_kcal",
     "vc_flights_climbed",
     "vc_stand_minutes",
+    "vc_daylight_minutes",
     "vc_walking_speed_kmh",
     "vc_step_length_cm",
     "vc_walking_asymmetry_pct",
@@ -156,6 +163,7 @@ public enum MarkdownWriter {
     "vc_respiratory_rate",
     "vc_respiratory_rate_min",
     "vc_respiratory_rate_max",
+    "vc_breathing_disturbances",
     "vc_glucose_mg_dl",
     "vc_glucose_mg_dl_min",
     "vc_glucose_mg_dl_max",
@@ -188,9 +196,7 @@ public enum MarkdownWriter {
     if let kilocalories = summary.restingEnergyKcal {
       lines.append("vc_resting_energy_kcal: \(noDecimals(kilocalories))")
     }
-    // Truncated, not rounded, like steps: a half-climbed flight or a partial minute isn't counted.
-    if let flights = summary.flightsClimbed { lines.append("vc_flights_climbed: \(Int(flights.rounded(.towardZero)))") }
-    if let minutes = summary.standMinutes { lines.append("vc_stand_minutes: \(Int(minutes.rounded(.towardZero)))") }
+    appendFlightsStandAndDaylightLines(for: summary, to: &lines)
     if let speed = summary.walkingSpeedKmh { lines.append("vc_walking_speed_kmh: \(oneDecimal(speed))") }
     appendMobilityLines(for: summary, to: &lines)
     if let bpm = summary.restingHeartRateBPM { lines.append("vc_resting_hr_bpm: \(oneDecimal(bpm))") }
@@ -206,10 +212,7 @@ public enum MarkdownWriter {
       lines.append("vc_hrv_ms_max: \(noDecimals(milliseconds))")
     }
     if let vo2Max = summary.vo2Max { lines.append("vc_vo2_max: \(oneDecimal(vo2Max))") }
-    // Each written on its own: a missing minimum or maximum never hides the average (Respiratory Rate Spec, Edge cases).
-    if let breaths = summary.respiratoryRate { lines.append("vc_respiratory_rate: \(oneDecimal(breaths))") }
-    if let breaths = summary.respiratoryRateMin { lines.append("vc_respiratory_rate_min: \(oneDecimal(breaths))") }
-    if let breaths = summary.respiratoryRateMax { lines.append("vc_respiratory_rate_max: \(oneDecimal(breaths))") }
+    appendRespiratoryLines(for: summary, to: &lines)
     // Whole numbers, rounded: mg/dL is read without decimals.
     if let milligrams = summary.bloodGlucoseMgDl { lines.append("vc_glucose_mg_dl: \(noDecimals(milligrams))") }
     if let milligrams = summary.bloodGlucoseMgDlMin { lines.append("vc_glucose_mg_dl_min: \(noDecimals(milligrams))") }
@@ -238,6 +241,27 @@ public enum MarkdownWriter {
       lines.append("vc_walking_asymmetry_pct: \(oneDecimal(percent))")
     }
     if let percent = summary.doubleSupportPercent { lines.append("vc_double_support_pct: \(oneDecimal(percent))") }
+  }
+
+  /// Flights climbed, stand minutes and time in daylight, right after resting energy. Kept out of `note(for:)` so its body stays within SwiftLint's length limit (Time in Daylight and Breathing Disturbances Spec, Code touch points).
+  private static func appendFlightsStandAndDaylightLines(for summary: DailySummary, to lines: inout [String]) {
+    // Truncated, not rounded, like steps: a half-climbed flight or a partial minute isn't counted.
+    if let flights = summary.flightsClimbed { lines.append("vc_flights_climbed: \(Int(flights.rounded(.towardZero)))") }
+    if let minutes = summary.standMinutes { lines.append("vc_stand_minutes: \(Int(minutes.rounded(.towardZero)))") }
+    if let minutes = summary.timeInDaylightMinutes {
+      lines.append("vc_daylight_minutes: \(Int(minutes.rounded(.towardZero)))")
+    }
+  }
+
+  /// The respiratory rate lines and breathing disturbances, right after VO2 max. Kept out of `note(for:)` so its body stays within SwiftLint's length limit (Time in Daylight and Breathing Disturbances Spec, Code touch points).
+  private static func appendRespiratoryLines(for summary: DailySummary, to lines: inout [String]) {
+    // Each written on its own: a missing minimum or maximum never hides the average (Respiratory Rate Spec, Edge cases).
+    if let breaths = summary.respiratoryRate { lines.append("vc_respiratory_rate: \(oneDecimal(breaths))") }
+    if let breaths = summary.respiratoryRateMin { lines.append("vc_respiratory_rate_min: \(oneDecimal(breaths))") }
+    if let breaths = summary.respiratoryRateMax { lines.append("vc_respiratory_rate_max: \(oneDecimal(breaths))") }
+    if let disturbances = summary.breathingDisturbances {
+      lines.append("vc_breathing_disturbances: \(oneDecimal(disturbances))")
+    }
   }
 
   /// Fixed locale so the decimal separator is always `.`, whatever the device language.

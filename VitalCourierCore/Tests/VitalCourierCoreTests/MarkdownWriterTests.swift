@@ -18,6 +18,7 @@ import Testing
     summary.restingEnergyKcal = 1687.6
     summary.flightsClimbed = 7.9
     summary.standMinutes = 143.9
+    summary.timeInDaylightMinutes = 37.9
     summary.walkingSpeedKmh = 4.64
     summary.walkingStepLengthCm = 72.4
     summary.walkingAsymmetryPercent = 1.84
@@ -34,6 +35,7 @@ import Testing
     summary.respiratoryRate = 14.46
     summary.respiratoryRateMin = 12.1
     summary.respiratoryRateMax = 17
+    summary.breathingDisturbances = 2.44
     summary.bloodGlucoseMgDl = 103.6
     summary.bloodGlucoseMgDlMin = 88.4
     summary.bloodGlucoseMgDlMax = 141.5
@@ -57,6 +59,7 @@ import Testing
         vc_resting_energy_kcal: 1688
         vc_flights_climbed: 7
         vc_stand_minutes: 143
+        vc_daylight_minutes: 37
         vc_walking_speed_kmh: 4.6
         vc_step_length_cm: 72
         vc_walking_asymmetry_pct: 1.8
@@ -73,6 +76,7 @@ import Testing
         vc_respiratory_rate: 14.5
         vc_respiratory_rate_min: 12.1
         vc_respiratory_rate_max: 17.0
+        vc_breathing_disturbances: 2.4
         vc_glucose_mg_dl: 104
         vc_glucose_mg_dl_min: 88
         vc_glucose_mg_dl_max: 142
@@ -250,6 +254,40 @@ import Testing
     #expect(!note.contains("vc_step_length_cm"))
     #expect(!note.contains("vc_walking_asymmetry_pct"))
     #expect(!note.contains("vc_double_support_pct"))
+  }
+
+  @Test func leavesOutDaylightAndBreathingDisturbancesWhenThereAreNone() {
+    let summary = DailySummary(day: day("2026-09-27"), values: [.steps: DailyValue(value: 100)])
+    let note = text(summary)
+    #expect(!note.contains("vc_daylight_minutes"))
+    #expect(!note.contains("vc_breathing_disturbances"))
+  }
+
+  @Test func writesAZeroBreathingDisturbancesNightAsZero() {
+    // A night without disturbances is a value; only a night without a sample has no key (Time in Daylight and Breathing Disturbances Spec, Output).
+    let summary = DailySummary(day: day("2026-09-27"), values: [.breathingDisturbances: DailyValue(value: 0)])
+    #expect(text(summary).contains("vc_breathing_disturbances: 0.0\n"))
+  }
+
+  @Test func theSummaryTakesDaylightAndBreathingDisturbancesFromTheStoredDailyValues() {
+    let summary = DailySummary(
+      day: day("2026-09-27"),
+      values: [.timeInDaylight: DailyValue(value: 37.9), .breathingDisturbances: DailyValue(value: 2.44)])
+    #expect(summary.timeInDaylightMinutes == 37.9)
+    #expect(summary.breathingDisturbances == 2.44)
+    let note = text(summary)
+    #expect(note.contains("vc_daylight_minutes: 37\n"))
+    #expect(note.contains("vc_breathing_disturbances: 2.4\n"))
+  }
+
+  @Test func roundsBreathingDisturbancesUpAndTruncatesDaylight() {
+    // Daylight is truncated like exercise and stand minutes; breathing disturbances rounds to one decimal (Time in Daylight and Breathing Disturbances Spec, Output).
+    let summary = DailySummary(
+      day: day("2026-09-27"),
+      values: [.timeInDaylight: DailyValue(value: 37.99), .breathingDisturbances: DailyValue(value: 2.46)])
+    let note = text(summary)
+    #expect(note.contains("vc_daylight_minutes: 37\n"))
+    #expect(note.contains("vc_breathing_disturbances: 2.5\n"))
   }
 
   @Test func writesAZeroWalkingAsymmetryAsZero() {

@@ -15,7 +15,7 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.sampleType(for: .restingHeartRate) == HKQuantityType(.restingHeartRate))
     #expect(HealthKitMapping.sampleType(for: .sleep) == HKCategoryType(.sleepAnalysis))
     #expect(HealthKitMapping.sampleType(for: .weight) == HKQuantityType(.bodyMass))
-    #expect(HealthKitMapping.readTypes.count == 22)
+    #expect(HealthKitMapping.readTypes.count == 24)
   }
 
   @Test func samplesAreStoredInSIUnits() throws {
@@ -111,8 +111,8 @@ private func date(_ iso: String) -> Date {
   @Test func cycleTypesMapToTheirHealthKitTypes() {
     #expect(HealthKitMapping.sampleType(for: .menstrualFlow) == HKCategoryType(.menstrualFlow))
     #expect(HealthKitMapping.sampleType(for: .spotting) == HKCategoryType(.intermenstrualBleeding))
-    #expect(HealthKitMapping.readTypes.count == 22)
-    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 24)
+    #expect(HealthKitMapping.readTypes.count == 24)
+    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 26)
     #expect(HealthKitMapping.storedUnit(for: .menstrualFlow) == nil)
     #expect(HealthKitMapping.statisticUnit(for: .spotting) == nil)
   }
@@ -210,6 +210,13 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.vo2Max)))
   }
 
+  @Test func timeInDaylightMapsToItsHealthKitType() {
+    #expect(HealthKitMapping.sampleType(for: .timeInDaylight) == HKQuantityType(.timeInDaylight))
+    #expect(HealthKitMapping.storedUnit(for: .timeInDaylight) == .second())
+    #expect(HealthKitMapping.statisticUnit(for: .timeInDaylight) == .minute())
+    #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.timeInDaylight)))
+  }
+
   @Test func walkingSpeedMapsToItsHealthKitType() {
     #expect(HealthKitMapping.sampleType(for: .walkingSpeed) == HKQuantityType(.walkingSpeed))
     #expect(HealthKitMapping.storedUnit(for: .walkingSpeed) == HKUnit.meter().unitDivided(by: .second()))
@@ -244,6 +251,14 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.storedUnit(for: .wristTemperature) == .degreeCelsius())
     #expect(HealthKitMapping.statisticUnit(for: .wristTemperature) == nil)
     #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.appleSleepingWristTemperature)))
+  }
+
+  @Test func breathingDisturbancesMapsToItsHealthKitType() {
+    #expect(
+      HealthKitMapping.sampleType(for: .breathingDisturbances) == HKQuantityType(.appleSleepingBreathingDisturbances))
+    #expect(HealthKitMapping.storedUnit(for: .breathingDisturbances) == .count())
+    #expect(HealthKitMapping.statisticUnit(for: .breathingDisturbances) == nil)
+    #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.appleSleepingBreathingDisturbances)))
   }
 
   @Test func heartRateVariabilityMapsToItsHealthKitType() {
@@ -281,6 +296,31 @@ private func date(_ iso: String) -> Date {
   @Test func aMinuteStandQuantityIsStoredInSeconds() throws {
     let oneMinute = HKQuantity(unit: .minute(), doubleValue: 1)
     #expect(try HealthKitMapping.storedValue(oneMinute, for: .standMinutes) == 60)
+  }
+
+  @Test func aMinuteOfDaylightIsStoredInSeconds() throws {
+    let oneMinute = HKQuantity(unit: .minute(), doubleValue: 1)
+    #expect(try HealthKitMapping.storedValue(oneMinute, for: .timeInDaylight) == 60)
+  }
+
+  @Test func sixtySecondsOfDaylightReadAsOneMinute() throws {
+    let sixtySeconds = HKQuantity(unit: .second(), doubleValue: 60)
+    let minutes = try #require(HealthKitMapping.statisticUnit(for: .timeInDaylight))
+    #expect(abs(sixtySeconds.doubleValue(for: minutes) - 1) < 1e-9)
+  }
+
+  @Test func aBreathingDisturbancesQuantityIsStoredAsIs() throws {
+    let quantity = HKQuantity(unit: .count(), doubleValue: 2.4)
+    #expect(try HealthKitMapping.storedValue(quantity, for: .breathingDisturbances) == 2.4)
+  }
+
+  @Test func theElevatedBreathingDisturbancesMinimumIsTheDocumentedThreshold() {
+    // SCHEMA.md documents this number. Measured against the SDK on macOS: 11.0 classifies as elevated and 10.99 does not, so the rule is "at or above" (Time in Daylight and Breathing Disturbances Spec, Code touch points).
+    let minimum = HKAppleSleepingBreathingDisturbancesClassification.elevated.minimum
+    #expect(minimum.doubleValue(for: .count()) == 11.0)
+    #expect(HKAppleSleepingBreathingDisturbancesClassification(classifying: minimum) == .elevated)
+    let justBelow = HKQuantity(unit: .count(), doubleValue: 10.99)
+    #expect(HKAppleSleepingBreathingDisturbancesClassification(classifying: justBelow) == .notElevated)
   }
 
   @Test func aVO2MaxQuantityIsStoredAsIs() throws {

@@ -29,15 +29,16 @@ import VitalCourierCore
       enabledTypes: HealthType.enabledTypes(cycleTrackingEnabled: false), resolve: resolveWithoutData)
     #expect(
       withoutCycle.map(\.summary) == [
-        "activity 7", "bodyMeasurements 2", "heart 5", "mobility 4", "respiratory 2", "sleep", "bloodGlucose",
+        "activity 7", "bodyMeasurements 2", "heart 5", "mobility 4", "respiratory 3", "sleep", "bloodGlucose",
+        "timeInDaylight",
       ])
     let withCycle = HomeHealthItems.items(
       enabledTypes: HealthType.enabledTypes(cycleTrackingEnabled: true), resolve: resolveWithoutData)
     #expect(
       withCycle.map(\.summary)
         == [
-          "activity 7", "bodyMeasurements 2", "cycleTracking 2", "heart 5", "mobility 4", "respiratory 2", "sleep",
-          "bloodGlucose",
+          "activity 7", "bodyMeasurements 2", "cycleTracking 2", "heart 5", "mobility 4", "respiratory 3", "sleep",
+          "bloodGlucose", "timeInDaylight",
         ])
   }
 

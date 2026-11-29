@@ -48,8 +48,8 @@ Only the formats you turned on are written. Turning one off deletes nothing.
 - A sample's zone is the one in its HealthKit metadata (`HKMetadataKeyTimeZone`) when that is present and valid. Otherwise it's the phone's zone at the moment the app first indexes the sample, and that stays frozen.
 - A JSON or CSV sample goes in the month of its `start`, in that sample's zone.
 - Weight, menstrual flow and spotting count on the day of the sample's `start`, in that sample's zone.
-- Sleep and wrist temperature belong to the wake day: for sleep, the day the last asleep sample of the night ends; for wrist temperature, the day its sample ends; both in that sample's zone.
-- Nineteen types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, resting energy, flights climbed, stand minutes, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
+- Sleep, wrist temperature and breathing disturbances belong to the wake day: for sleep, the day the last asleep sample of the night ends; for wrist temperature and breathing disturbances, the day their sample ends; all in that sample's zone.
+- Twenty types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, resting energy, flights climbed, stand minutes, time in daylight, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
 
 ### Types
 
@@ -64,6 +64,7 @@ One row per type. The `type` column is the JSON `type` field, `folder` is the fo
 | `restingEnergy` | `resting-energy` | `J` |
 | `flightsClimbed` | `flights-climbed` | `count` |
 | `standMinutes` | `stand-minutes` | `s` |
+| `timeInDaylight` | `time-in-daylight` | `s` |
 | `walkingSpeed` | `walking-speed` | `m/s` |
 | `walkingStepLength` | `walking-step-length` | `m` |
 | `walkingAsymmetry` | `walking-asymmetry` | `%` (HealthKit's percent unit, a 0 to 1 fraction) |
@@ -74,6 +75,7 @@ One row per type. The `type` column is the JSON `type` field, `folder` is the fo
 | `heartRateVariability` | `heart-rate-variability` | `s` |
 | `cardioFitness` | `cardio-fitness` | `ml/(kg*min)` |
 | `respiratoryRate` | `respiratory-rate` | `count/s` |
+| `breathingDisturbances` | `breathing-disturbances` | `count` (an estimated rate per hour of sleep, see section 3) |
 | `bloodGlucose` | `blood-glucose` | `g/L` |
 | `bloodOxygen` | `blood-oxygen` | `%` (HealthKit's percent unit, a 0 to 1 fraction) |
 | `sleep` | `sleep` | `category` |
@@ -100,6 +102,7 @@ Keys, in file order:
 | `vc_resting_energy_kcal` | kcal | whole number, rounded |
 | `vc_flights_climbed` | flights | integer, truncated toward zero |
 | `vc_stand_minutes` | minutes | integer, truncated toward zero |
+| `vc_daylight_minutes` | minutes, time in daylight | integer, truncated toward zero |
 | `vc_walking_speed_kmh` | km/h | one decimal |
 | `vc_step_length_cm` | cm, walking step length | whole number, rounded |
 | `vc_walking_asymmetry_pct` | percent, walking asymmetry | one decimal |
@@ -116,6 +119,7 @@ Keys, in file order:
 | `vc_respiratory_rate` | breaths/min | one decimal |
 | `vc_respiratory_rate_min` | breaths/min | one decimal |
 | `vc_respiratory_rate_max` | breaths/min | one decimal |
+| `vc_breathing_disturbances` | breathing disturbances per hour of sleep, the night that ends on this day | one decimal |
 | `vc_glucose_mg_dl` | mg/dL | whole number, rounded |
 | `vc_glucose_mg_dl_min` | mg/dL | whole number, rounded |
 | `vc_glucose_mg_dl_max` | mg/dL | whole number, rounded |
@@ -134,11 +138,14 @@ Keys, in file order:
 
 Each minimum and maximum is written on its own. A missing minimum or maximum never hides the average.
 
+`vc_breathing_disturbances` is Apple's estimate of breathing disturbances per hour of the sleep recording, which HealthKit stores in its `count` unit. It is a rate (events per hour), not a total count of events, so don't add nights together. Apple classifies a night as elevated at or above 11.0 events per hour (`HKAppleSleepingBreathingDisturbancesClassification.elevated.minimum`, pinned by a test). The note rounds to one decimal, so a value just under the threshold can show as 11.0 there. Compare the raw JSON or CSV sample instead: the one with the latest `end` whose wake day it is. The app exports only the value, not the classification.
+
 ### How each daily value is built
 
-- Steps, exercise minutes, active energy, walking + running distance, resting energy, flights climbed and stand minutes are the day's sum. Resting and walking heart rate, walking speed, walking step length, walking asymmetry, double support time and cardio fitness are the day's average. Heart rate, heart rate variability, respiratory rate and blood glucose are the average plus the minimum and maximum. Blood oxygen is the minimum and maximum only.
+- Steps, exercise minutes, active energy, walking + running distance, resting energy, flights climbed, stand minutes and time in daylight are the day's sum. Resting and walking heart rate, walking speed, walking step length, walking asymmetry, double support time and cardio fitness are the day's average. Heart rate, heart rate variability, respiratory rate and blood glucose are the average plus the minimum and maximum. Blood oxygen is the minimum and maximum only.
 - Weight is the sample on that start day with the latest `end`.
 - Wrist temperature is the sample whose wake day it is (the day its `end` falls on, in that sample's zone) with the latest `end`.
+- Breathing disturbances is the sample whose wake day it is (the day its `end` falls on, in that sample's zone) with the latest `end`, like wrist temperature.
 - Sleep counts only the `asleepUnspecified`, `asleepCore`, `asleepDeep` and `asleepREM` stages. Segments less than 4 hours apart form one night, and overlapping intervals are merged. Each source's longest night per wake day wins. Then one source is picked: the one chosen in the app's Settings if it has that night. If not, a night with an Apple Watch sample (the device name contains `Watch`). If not, the most asleep time, with ties going to the alphabetically first source.
 - `vc_menstrual_flow` is the heaviest flow that day, ranked `none` < `unspecified` < `light` < `medium` < `heavy`. A value outside that list, such as `unknown(<n>)`, ranks below `none`.
 - `vc_period_start` is `true` when any flow sample that day has `HKMenstrualCycleStart` equal to `1` or `true`.
@@ -201,6 +208,7 @@ The JSON and CSV keep HealthKit's SI units. The note converts some of them.
 - Walking step length: metres (`m`) in JSON and CSV, centimetres in the note (a whole number; multiply by 100).
 - Walking asymmetry and double support time: a 0 to 1 fraction in JSON and CSV, percent in the note (one decimal; 0.284 in the JSON is 28.4 in the note).
 - Stand minutes: seconds (`s`) in JSON and CSV, minutes in the note.
+- Time in daylight: seconds (`s`) in JSON and CSV, minutes in the note.
 - Heart rate variability: seconds (`s`) in JSON and CSV, milliseconds in the note (a whole number).
 - Resting heart rate, walking heart rate average, heart rate and respiratory rate: `count/s` in JSON and CSV, per minute in the note (multiply by 60).
 - Blood glucose: `g/L` in JSON and CSV, mg/dL in the note (multiply by 100).

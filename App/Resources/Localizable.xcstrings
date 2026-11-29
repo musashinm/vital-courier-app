@@ -1458,6 +1458,16 @@
         }
       }
     },
+    "Breathing disturbances" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distúrbios respiratórios"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "pt-BR" : {
@@ -2866,6 +2876,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Horário"
+          }
+        }
+      }
+    },
+    "Time in daylight" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo de exposição à luz do sol"
           }
         }
       }

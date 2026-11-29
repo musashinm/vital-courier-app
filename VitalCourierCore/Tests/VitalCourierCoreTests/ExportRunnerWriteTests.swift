@@ -564,4 +564,100 @@ import Testing
 
     #expect(try store.dailyValues(day: day("2026-09-27")) == [.steps: DailyValue(value: 8412)])
   }
+
+  @Test func aDaylightSampleIsExportedInSecondsWhileTheNoteShowsTruncatedMinutes() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let sample = makeSample(
+      type: .timeInDaylight, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:30:00Z", value: .quantity(1800))
+    await health.queue(HealthChanges(added: [sample]), for: .timeInDaylight)
+    await health.setStatistic(30.9, for: .timeInDaylight, day: day("2026-09-27"))
+    let destination = FakeDestination()
+    let formats = FormatSettings()
+    formats.selected = [.json, .csv, .markdown]
+
+    _ = await run(makeRunner(store: store, health: health, destination: destination, formats: formats))
+
+    let json = destination.text(at: "Vital Courier/json/time-in-daylight/2026-09.json")
+    #expect(json?.contains("\"value\":1800}") == true)
+    #expect(json?.contains("\"unit\":\"s\"") == true)
+    #expect(
+      destination.text(at: "Vital Courier/csv/time-in-daylight/2026-09.csv")?.contains(",1800.0,s,") == true)
+    #expect(destination.text(at: "Vital Courier/daily/2026-09-27.md")?.contains("vc_daylight_minutes: 30\n") == true)
+  }
+
+  @Test func aBreathingDisturbancesNightAcrossAMonthEndKeepsItsRowInTheStartMonthAndItsKeyOnTheWakeDay() async throws {
+    // 23:40 on Aug 31 to 07:10 on Sep 1 in Tokyo, which Sao Paulo (the export zone) sees as 11:40 to 19:10 on Aug 31 (Time in Daylight and Breathing Disturbances Spec, Edge cases and Testing).
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let night = makeSample(
+      type: .breathingDisturbances, start: "2026-08-31T14:40:00Z", end: "2026-08-31T22:10:00Z", value: .quantity(10.99),
+      zone: "Asia/Tokyo")
+    await health.queue(HealthChanges(added: [night]), for: .breathingDisturbances)
+    let destination = FakeDestination()
+    let formats = FormatSettings()
+    formats.selected = [.json, .csv, .markdown]
+    let runner = makeRunner(store: store, health: health, destination: destination, formats: formats)
+
+    _ = await run(runner)
+
+    #expect(
+      destination.text(at: "Vital Courier/json/breathing-disturbances/2026-08.json")?.contains(night.uuid.uuidString)
+        == true)
+    #expect(
+      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-08.csv")?.contains(night.uuid.uuidString)
+        == true)
+    // The raw files keep 10.99 and the count unit, while the note rounds to one decimal.
+    let augustJSON = destination.text(at: "Vital Courier/json/breathing-disturbances/2026-08.json")
+    #expect(augustJSON?.contains("\"value\":10.99}") == true)
+    #expect(augustJSON?.contains("\"unit\":\"count\"") == true)
+    #expect(
+      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-08.csv")?.contains(",10.99,count,") == true)
+    // The September 1 wake-day mark is fresh, so September's month files are written, but without this sample: the JSON has an empty `samples` array and the CSV only its header.
+    #expect(
+      destination.text(at: "Vital Courier/json/breathing-disturbances/2026-09.json")?.contains("\"samples\":[]")
+        == true)
+    #expect(
+      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-09.csv")
+        == "uuid,start,end,value,unit,source,device,metadata\n")
+    #expect(
+      destination.text(at: "Vital Courier/daily/2026-09-01.md")?.contains("vc_breathing_disturbances: 11.0\n") == true)
+    #expect(destination.text(at: "Vital Courier/daily/2026-08-31.md")?.contains("vc_breathing_disturbances") != true)
+
+    await health.queue(HealthChanges(deletedUUIDs: [night.uuid]), for: .breathingDisturbances)
+    _ = await run(runner)
+
+    #expect(destination.text(at: "Vital Courier/daily/2026-09-01.md")?.contains("vc_breathing_disturbances") == false)
+    #expect(try store.dailyValues(day: day("2026-09-01"))[.breathingDisturbances] == nil)
+  }
+
+  @Test func aBreathingDisturbancesNightStartingInAnotherZonesAugustStaysInAugustFilesNotTheExportZonesSeptember()
+    async throws
+  {
+    // 22:00 on Aug 31 to 06:00 on Sep 1 in Los Angeles (PDT, UTC-7), which Sao Paulo (the export zone, UTC-3) sees as 02:00 to 10:00 on Sep 1: grouping by the export zone would put the row in September.
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let night = makeSample(
+      type: .breathingDisturbances, start: "2026-09-01T05:00:00Z", end: "2026-09-01T13:00:00Z", value: .quantity(3.1),
+      zone: "America/Los_Angeles")
+    await health.queue(HealthChanges(added: [night]), for: .breathingDisturbances)
+    let destination = FakeDestination()
+    let formats = FormatSettings()
+    formats.selected = [.json, .csv]
+
+    _ = await run(makeRunner(store: store, health: health, destination: destination, formats: formats))
+
+    #expect(
+      destination.text(at: "Vital Courier/json/breathing-disturbances/2026-08.json")?.contains(night.uuid.uuidString)
+        == true)
+    #expect(
+      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-08.csv")?.contains(night.uuid.uuidString)
+        == true)
+    #expect(
+      destination.text(at: "Vital Courier/json/breathing-disturbances/2026-09.json")?.contains("\"samples\":[]")
+        == true)
+    #expect(
+      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-09.csv")
+        == "uuid,start,end,value,unit,source,device,metadata\n")
+  }
 }

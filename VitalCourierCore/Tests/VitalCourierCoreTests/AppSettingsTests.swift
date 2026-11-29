@@ -118,7 +118,7 @@ import Testing
     let knownIn042 = enabled.filter {
       ![
         HealthType.cardioFitness, .walkingSpeed, .wristTemperature, .walkingStepLength, .walkingAsymmetry,
-        .doubleSupportTime,
+        .doubleSupportTime, .timeInDaylight, .breathingDisturbances,
       ].contains($0)
     }
     #expect(HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout) == knownIn042)
@@ -145,7 +145,8 @@ import Testing
 
     settings.recordHealthTypesAskedAbout([.cardioFitness, .walkingSpeed, .wristTemperature])
     let knownIn043 = enabled.filter {
-      ![HealthType.walkingStepLength, .walkingAsymmetry, .doubleSupportTime].contains($0)
+      ![HealthType.walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .timeInDaylight, .breathingDisturbances]
+        .contains($0)
     }
     #expect(HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout) == knownIn043)
     #expect(knownIn043.count == 19)
@@ -175,6 +176,31 @@ import Testing
     #expect(
       Set(observedAfter).subtracting(observedBefore) == [.walkingStepLength, .walkingAsymmetry, .doubleSupportTime])
     #expect(observedAfter.count == 22)
+    let knownIn044 = enabled.filter { ![HealthType.timeInDaylight, .breathingDisturbances].contains($0) }
+    #expect(observedAfter == knownIn044)
+  }
+
+  @Test func aPersisted044AskedSetLeavesTheNewTypesUnobservedUntilRecorded() throws {
+    // A 0.4.4 install persisted the twenty-two base types; the new ones stay unobserved until the sheet is answered (Time in Daylight and Breathing Disturbances Spec, Edge cases).
+    let storage = InMemoryStorage()
+    let settings = AppSettings(storage: storage)
+    storage.set(
+      try JSONEncoder().encode([
+        "steps", "exerciseMinutes", "activeEnergy", "walkingRunningDistance", "restingEnergy", "flightsClimbed",
+        "standMinutes", "walkingSpeed", "walkingStepLength", "walkingAsymmetry", "doubleSupportTime",
+        "restingHeartRate", "walkingHeartRateAverage", "heartRate", "heartRateVariability", "cardioFitness",
+        "respiratoryRate", "bloodGlucose", "bloodOxygen", "sleep", "weight", "wristTemperature",
+      ]), forKey: AppSettings.Key.healthTypesAskedAbout)
+    let enabled = HealthType.enabledTypes(cycleTrackingEnabled: false)
+
+    let observedBefore = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
+    #expect(!observedBefore.contains(.timeInDaylight))
+    #expect(!observedBefore.contains(.breathingDisturbances))
+    #expect(observedBefore.count == 22)
+
+    settings.recordHealthTypesAskedAbout([.timeInDaylight, .breathingDisturbances])
+    let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
+    #expect(observedAfter.count == 24)
     #expect(observedAfter == enabled)
   }
 
@@ -218,6 +244,13 @@ import Testing
     #expect(!asked.contains(.walkingStepLength))
     #expect(!asked.contains(.walkingAsymmetry))
     #expect(!asked.contains(.doubleSupportTime))
+  }
+
+  @Test func theFixedPreSettingListNeverGainsDaylightOrBreathingDisturbances() {
+    // Existing installs must see the Health sheet before these types are observed (Time in Daylight and Breathing Disturbances Spec, Edge cases).
+    let asked = AppSettings.typesAskedAboutBeforeThisSetting
+    #expect(!asked.contains(.timeInDaylight))
+    #expect(!asked.contains(.breathingDisturbances))
   }
 
   @Test func concurrentRecordingsOfDifferentTypesAllSurvive() async {
