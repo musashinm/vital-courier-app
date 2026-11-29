@@ -588,11 +588,11 @@ import Testing
         == true)
     // The September 1 wake-day mark is fresh, so September's month files are written, but without this sample: the JSON has an empty `samples` array and the CSV only its header.
     #expect(
-      destination.text(at: "Vital Courier/json/breathing-disturbances/2026-09.json")?.contains(night.uuid.uuidString)
-        != true)
+      destination.text(at: "Vital Courier/json/breathing-disturbances/2026-09.json")?.contains("\"samples\":[]")
+        == true)
     #expect(
-      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-09.csv")?.contains(night.uuid.uuidString)
-        != true)
+      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-09.csv")
+        == "uuid,start,end,value,unit,source,device,metadata\n")
     #expect(
       destination.text(at: "Vital Courier/daily/2026-09-01.md")?.contains("vc_breathing_disturbances: 2.4\n") == true)
     #expect(destination.text(at: "Vital Courier/daily/2026-08-31.md")?.contains("vc_breathing_disturbances") != true)
@@ -602,5 +602,35 @@ import Testing
 
     #expect(destination.text(at: "Vital Courier/daily/2026-09-01.md")?.contains("vc_breathing_disturbances") == false)
     #expect(try store.dailyValues(day: day("2026-09-01"))[.breathingDisturbances] == nil)
+  }
+
+  @Test func aBreathingDisturbancesNightStartingInAnotherZonesAugustStaysInAugustFilesNotTheExportZonesSeptember()
+    async throws
+  {
+    // 22:00 on Aug 31 to 06:00 on Sep 1 in Los Angeles (PDT, UTC-7), which Sao Paulo (the export zone, UTC-3) sees as 02:00 to 10:00 on Sep 1: grouping by the export zone would put the row in September.
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let night = makeSample(
+      type: .breathingDisturbances, start: "2026-09-01T05:00:00Z", end: "2026-09-01T13:00:00Z", value: .quantity(3.1),
+      zone: "America/Los_Angeles")
+    await health.queue(HealthChanges(added: [night]), for: .breathingDisturbances)
+    let destination = FakeDestination()
+    let formats = FormatSettings()
+    formats.selected = [.json, .csv]
+
+    _ = await run(makeRunner(store: store, health: health, destination: destination, formats: formats))
+
+    #expect(
+      destination.text(at: "Vital Courier/json/breathing-disturbances/2026-08.json")?.contains(night.uuid.uuidString)
+        == true)
+    #expect(
+      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-08.csv")?.contains(night.uuid.uuidString)
+        == true)
+    #expect(
+      destination.text(at: "Vital Courier/json/breathing-disturbances/2026-09.json")?.contains("\"samples\":[]")
+        == true)
+    #expect(
+      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-09.csv")
+        == "uuid,start,end,value,unit,source,device,metadata\n")
   }
 }
