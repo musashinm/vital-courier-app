@@ -83,6 +83,13 @@ import VitalCourierCore
     #expect(stand.minimum == nil)
     #expect(stand.maximum == nil)
 
+    let daylight = HealthKitSource.chosenQuantities(
+      for: HealthType.timeInDaylight.statisticsAggregation!, sum: sum, average: average, minimum: minimum,
+      maximum: maximum)
+    #expect(daylight.value == sum)
+    #expect(daylight.minimum == nil)
+    #expect(daylight.maximum == nil)
+
     let variability = HealthKitSource.chosenQuantities(
       for: HealthType.heartRateVariability.statisticsAggregation!, sum: sum, average: average, minimum: minimum,
       maximum: maximum)

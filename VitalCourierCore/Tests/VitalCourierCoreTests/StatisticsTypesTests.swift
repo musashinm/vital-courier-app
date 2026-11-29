@@ -11,6 +11,7 @@ import Testing
     #expect(HealthType.restingEnergy.statisticsAggregation == .sum)
     #expect(HealthType.flightsClimbed.statisticsAggregation == .sum)
     #expect(HealthType.standMinutes.statisticsAggregation == .sum)
+    #expect(HealthType.timeInDaylight.statisticsAggregation == .sum)
     #expect(HealthType.walkingSpeed.statisticsAggregation == .average)
     #expect(HealthType.walkingStepLength.statisticsAggregation == .average)
     #expect(HealthType.walkingAsymmetry.statisticsAggregation == .average)
@@ -26,6 +27,7 @@ import Testing
     #expect(HealthType.sleep.statisticsAggregation == nil)
     #expect(HealthType.weight.statisticsAggregation == nil)
     #expect(HealthType.wristTemperature.statisticsAggregation == nil)
+    #expect(HealthType.breathingDisturbances.statisticsAggregation == nil)
     #expect(HealthType.menstrualFlow.statisticsAggregation == nil)
     #expect(HealthType.spotting.statisticsAggregation == nil)
   }
@@ -35,13 +37,13 @@ import Testing
     #expect(HealthType.walkingHeartRateAverage.siUnit == "count/s")
   }
 
-  @Test func exactlyTheNineteenStatisticsTypesUseTheStatisticsQuery() {
+  @Test func exactlyTheTwentyStatisticsTypesUseTheStatisticsQuery() {
     #expect(
       HealthType.allCases.filter(\.usesStatisticsQuery) == [
         .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
-        .standMinutes, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate,
-        .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness, .respiratoryRate, .bloodGlucose,
-        .bloodOxygen,
+        .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime,
+        .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness,
+        .respiratoryRate, .bloodGlucose, .bloodOxygen,
       ])
   }
 
@@ -68,6 +70,11 @@ import Testing
   @Test func standMinutesIsStoredInSeconds() {
     #expect(HealthType.standMinutes.folderName == "stand-minutes")
     #expect(HealthType.standMinutes.siUnit == "s")
+  }
+
+  @Test func timeInDaylightIsStoredInSeconds() {
+    #expect(HealthType.timeInDaylight.folderName == "time-in-daylight")
+    #expect(HealthType.timeInDaylight.siUnit == "s")
   }
 
   @Test func cardioFitnessIsStoredInMillilitresPerKilogramMinute() {
@@ -99,6 +106,18 @@ import Testing
     #expect(HealthType.wristTemperature.folderName == "wrist-temperature")
     #expect(HealthType.wristTemperature.siUnit == "degC")
     #expect(!HealthType.wristTemperature.usesStatisticsQuery)
+  }
+
+  @Test func breathingDisturbancesIsStoredAsACountAndSkipsTheStatisticsQuery() {
+    #expect(HealthType.breathingDisturbances.folderName == "breathing-disturbances")
+    #expect(HealthType.breathingDisturbances.siUnit == "count")
+    #expect(!HealthType.breathingDisturbances.usesStatisticsQuery)
+  }
+
+  @Test func nightlySampleTypesAreWristTemperatureAndBreathingDisturbances() {
+    // One sample a night on its wake day; a statistics type would be split across midnight instead (Time in Daylight and Breathing Disturbances Spec, Day assignment).
+    #expect(HealthType.nightlySampleTypes == [.wristTemperature, .breathingDisturbances])
+    #expect(HealthType.nightlySampleTypes.allSatisfy { !$0.usesStatisticsQuery })
   }
 
   @Test func walkingRunningDistanceIsStoredInMetres() {

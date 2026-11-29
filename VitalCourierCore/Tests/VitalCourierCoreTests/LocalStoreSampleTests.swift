@@ -40,6 +40,16 @@ import Testing
     #expect(try store.dirtyEntries().map(\.day) == [day("2026-09-26"), day("2026-09-27")])
   }
 
+  @Test func aBreathingDisturbancesSampleMarksItsStartDayAndItsWakeDay() throws {
+    let store = try LocalStore.inMemory()
+    // 23:40 on the 26th to 07:10 on the 27th, Sao Paulo time.
+    let sample = makeSample(
+      type: .breathingDisturbances, start: "2026-09-27T02:40:00Z", end: "2026-09-27T10:10:00Z", value: .quantity(2.4))
+    try store.applyChanges(HealthChanges(added: [sample]), for: .breathingDisturbances, fallbackTimeZone: saoPaulo)
+
+    #expect(try store.dirtyEntries().map(\.day) == [day("2026-09-26"), day("2026-09-27")])
+  }
+
   @Test func aCardioFitnessSampleMarksItsDay() throws {
     let store = try LocalStore.inMemory()
     let sample = makeSample(
@@ -358,6 +368,26 @@ import Testing
     try store.applyChanges(HealthChanges(added: [sample]), for: .standMinutes, fallbackTimeZone: saoPaulo)
 
     #expect(try dirtyDays(store, type: .standMinutes) == [day("2026-09-27"), day("2026-09-28")])
+  }
+
+  @Test func addingADaylightSampleAcrossMidnightDirtiesBothDays() throws {
+    let store = try LocalStore.inMemory()
+    let sample = makeSample(type: .timeInDaylight, start: "2026-09-28T02:30:00Z", end: "2026-09-28T03:30:00Z")
+    try store.applyChanges(HealthChanges(added: [sample]), for: .timeInDaylight, fallbackTimeZone: saoPaulo)
+
+    #expect(try dirtyDays(store, type: .timeInDaylight) == [day("2026-09-27"), day("2026-09-28")])
+  }
+
+  @Test func deletingADaylightSampleAcrossMidnightDirtiesBothDays() throws {
+    let store = try LocalStore.inMemory()
+    let sample = makeSample(type: .timeInDaylight, start: "2026-09-28T02:30:00Z", end: "2026-09-28T03:30:00Z")
+    try store.applyChanges(HealthChanges(added: [sample]), for: .timeInDaylight, fallbackTimeZone: saoPaulo)
+    for entry in try store.dirtyEntries() { try store.clearDirty(type: entry.type, day: entry.day) }
+
+    try store.applyChanges(
+      HealthChanges(deletedUUIDs: [sample.uuid]), for: .timeInDaylight, fallbackTimeZone: saoPaulo)
+
+    #expect(try dirtyDays(store, type: .timeInDaylight) == [day("2026-09-27"), day("2026-09-28")])
   }
 
   @Test func addingAnExerciseSampleAcrossMidnightDirtiesBothDays() throws {

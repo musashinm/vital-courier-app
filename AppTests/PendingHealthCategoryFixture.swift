@@ -49,8 +49,7 @@ let pendingIdentifiersByCategory: [HealthCategory: [String]] = [
     "dietarySelenium", "dietarySodium", "dietaryZinc",
   ],
   .respiratory: [
-    "appleSleepingBreathingDisturbances", "forcedExpiratoryVolume1", "forcedVitalCapacity", "peakExpiratoryFlowRate",
-    "inhalerUsage",
+    "forcedExpiratoryVolume1", "forcedVitalCapacity", "peakExpiratoryFlowRate", "inhalerUsage",
   ],
   .sleep: [],
   .symptoms: [
@@ -63,7 +62,7 @@ let pendingIdentifiersByCategory: [HealthCategory: [String]] = [
   ],
   .vitals: ["bodyTemperature"],
   .otherData: [
-    "bloodAlcoholContent", "numberOfAlcoholicBeverages", "uvExposure", "timeInDaylight", "waterTemperature",
+    "bloodAlcoholContent", "numberOfAlcoholicBeverages", "uvExposure", "waterTemperature",
     "insulinDelivery", "numberOfTimesFallen", "toothbrushingEvent", "handwashingEvent",
   ],
 ]

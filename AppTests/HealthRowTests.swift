@@ -103,12 +103,29 @@ import VitalCourierCore
     }
   }
 
+  @Test func timeInDaylightHasItsOwnHomeRowNameAndSymbol() {
+    #expect(HealthType.timeInDaylight.displayName == String(localized: "Time in daylight"))
+    #expect(
+      String(localized: LocalizedStringResource("Time in daylight", locale: Locale(identifier: "pt_BR")))
+        == "Tempo de exposição à luz do sol")
+    #expect(HealthType.timeInDaylight.symbolName == "sun.max.fill")
+  }
+
+  @Test func breathingDisturbancesSharesTheLungsSymbol() {
+    #expect(HealthType.breathingDisturbances.displayName == String(localized: "Breathing disturbances"))
+    #expect(
+      String(localized: LocalizedStringResource("Breathing disturbances", locale: Locale(identifier: "pt_BR")))
+        == "Distúrbios respiratórios")
+    #expect(HealthType.breathingDisturbances.symbolName == "lungs.fill")
+    #expect(HealthType.breathingDisturbances.symbolName == HealthType.respiratoryRate.symbolName)
+  }
+
   @Test func everyOtherTypeHasItsOwnHomeRowSymbol() {
-    // The heart types and cardio fitness share heart.fill, walking + running distance shares steps' figure.walk, resting energy shares active energy's flame.fill, blood oxygen shares respiratory rate's lungs.fill and the mobility types share walking speed's figure.walk.motion, as in Apple's Health app; nothing else may.
+    // The heart types and cardio fitness share heart.fill, walking + running distance shares steps' figure.walk, resting energy shares active energy's flame.fill, blood oxygen and breathing disturbances share respiratory rate's lungs.fill and the mobility types share walking speed's figure.walk.motion, as in Apple's Health app; nothing else may.
     let typesWithTheirOwnSymbol = HealthType.allCases.filter {
       $0 != .walkingHeartRateAverage && $0 != .heartRate && $0 != .bloodOxygen && $0 != .walkingRunningDistance
         && $0 != .heartRateVariability && $0 != .restingEnergy && $0 != .cardioFitness && $0 != .walkingStepLength
-        && $0 != .walkingAsymmetry && $0 != .doubleSupportTime
+        && $0 != .walkingAsymmetry && $0 != .doubleSupportTime && $0 != .breathingDisturbances
     }
     #expect(Set(typesWithTheirOwnSymbol.map(\.symbolName)).count == typesWithTheirOwnSymbol.count)
   }

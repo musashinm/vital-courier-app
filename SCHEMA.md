@@ -48,8 +48,8 @@ Only the formats you turned on are written. Turning one off deletes nothing.
 - A sample's zone is the one in its HealthKit metadata (`HKMetadataKeyTimeZone`) when that is present and valid. Otherwise it's the phone's zone at the moment the app first indexes the sample, and that stays frozen.
 - A JSON or CSV sample goes in the month of its `start`, in that sample's zone.
 - Weight, menstrual flow and spotting count on the day of the sample's `start`, in that sample's zone.
-- Sleep and wrist temperature belong to the wake day: for sleep, the day the last asleep sample of the night ends; for wrist temperature, the day its sample ends; both in that sample's zone.
-- Nineteen types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, resting energy, flights climbed, stand minutes, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
+- Sleep, wrist temperature and breathing disturbances belong to the wake day: for sleep, the day the last asleep sample of the night ends; for wrist temperature and breathing disturbances, the day their sample ends; all in that sample's zone.
+- Twenty types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, resting energy, flights climbed, stand minutes, time in daylight, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
 
 ### Types
 
@@ -64,6 +64,7 @@ One row per type. The `type` column is the JSON `type` field, `folder` is the fo
 | `restingEnergy` | `resting-energy` | `J` |
 | `flightsClimbed` | `flights-climbed` | `count` |
 | `standMinutes` | `stand-minutes` | `s` |
+| `timeInDaylight` | `time-in-daylight` | `s` |
 | `walkingSpeed` | `walking-speed` | `m/s` |
 | `walkingStepLength` | `walking-step-length` | `m` |
 | `walkingAsymmetry` | `walking-asymmetry` | `%` (HealthKit's percent unit, a 0 to 1 fraction) |
@@ -74,6 +75,7 @@ One row per type. The `type` column is the JSON `type` field, `folder` is the fo
 | `heartRateVariability` | `heart-rate-variability` | `s` |
 | `cardioFitness` | `cardio-fitness` | `ml/(kg*min)` |
 | `respiratoryRate` | `respiratory-rate` | `count/s` |
+| `breathingDisturbances` | `breathing-disturbances` | `count` (an estimated rate per hour of sleep, see section 3) |
 | `bloodGlucose` | `blood-glucose` | `g/L` |
 | `bloodOxygen` | `blood-oxygen` | `%` (HealthKit's percent unit, a 0 to 1 fraction) |
 | `sleep` | `sleep` | `category` |

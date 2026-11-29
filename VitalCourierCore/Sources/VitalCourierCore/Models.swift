@@ -8,6 +8,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   case restingEnergy
   case flightsClimbed
   case standMinutes
+  case timeInDaylight
   case walkingSpeed
   case walkingStepLength
   case walkingAsymmetry
@@ -18,6 +19,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   case heartRateVariability
   case cardioFitness
   case respiratoryRate
+  case breathingDisturbances
   case bloodGlucose
   case bloodOxygen
   case sleep
@@ -29,12 +31,15 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   /// The types every install exports.
   public static let baseTypes: [HealthType] = [
     .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed, .standMinutes,
-    .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate,
-    .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness, .respiratoryRate, .bloodGlucose,
-    .bloodOxygen, .sleep, .weight, .wristTemperature,
+    .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate,
+    .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness, .respiratoryRate,
+    .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .wristTemperature,
   ]
   /// Exported only while Cycle tracking is on (Cycle Tracking Spec).
   public static let cycleTypes: [HealthType] = [.menstrualFlow, .spotting]
+
+  /// One sample a night that counts on its wake day, the day its `end` falls on in the sample's zone, like sleep (VO2 Max, Walking Speed and Wrist Temperature Spec and Time in Daylight and Breathing Disturbances Spec, Day assignment).
+  public static let nightlySampleTypes: [HealthType] = [.wristTemperature, .breathingDisturbances]
 
   /// The types the app reads, observes, exports and lists.
   public static func enabledTypes(cycleTrackingEnabled: Bool) -> [HealthType] {
@@ -56,6 +61,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .restingEnergy: "resting-energy"
     case .flightsClimbed: "flights-climbed"
     case .standMinutes: "stand-minutes"
+    case .timeInDaylight: "time-in-daylight"
     case .walkingSpeed: "walking-speed"
     case .walkingStepLength: "walking-step-length"
     case .walkingAsymmetry: "walking-asymmetry"
@@ -66,6 +72,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .heartRateVariability: "heart-rate-variability"
     case .cardioFitness: "cardio-fitness"
     case .respiratoryRate: "respiratory-rate"
+    case .breathingDisturbances: "breathing-disturbances"
     case .bloodGlucose: "blood-glucose"
     case .bloodOxygen: "blood-oxygen"
     case .sleep: "sleep"
@@ -79,8 +86,8 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   /// SI unit written to the JSON `unit` field. Sample values are stored in this unit.
   public var siUnit: String {
     switch self {
-    case .steps, .flightsClimbed: "count"
-    case .exerciseMinutes, .standMinutes, .heartRateVariability: "s"
+    case .steps, .flightsClimbed, .breathingDisturbances: "count"
+    case .exerciseMinutes, .standMinutes, .timeInDaylight, .heartRateVariability: "s"
     case .activeEnergy, .restingEnergy: "J"
     case .walkingRunningDistance, .walkingStepLength: "m"
     case .walkingSpeed: "m/s"
@@ -98,13 +105,13 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   public var statisticsAggregation: StatisticsAggregation? {
     switch self {
     case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
-      .standMinutes:
+      .standMinutes, .timeInDaylight:
       .sum
     case .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate,
       .walkingHeartRateAverage, .cardioFitness:
       .average
     case .heartRate, .heartRateVariability, .respiratoryRate, .bloodGlucose, .bloodOxygen: .averageMinMax
-    case .sleep, .weight, .wristTemperature, .menstrualFlow, .spotting: nil
+    case .sleep, .weight, .wristTemperature, .breathingDisturbances, .menstrualFlow, .spotting: nil
     }
   }
 
