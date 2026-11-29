@@ -314,6 +314,15 @@ private func date(_ iso: String) -> Date {
     #expect(try HealthKitMapping.storedValue(quantity, for: .breathingDisturbances) == 2.4)
   }
 
+  @Test func theElevatedBreathingDisturbancesMinimumIsTheDocumentedThreshold() {
+    // SCHEMA.md documents this number. Measured against the SDK on macOS: 11.0 classifies as elevated and 10.99 does not, so the rule is "at or above" (Time in Daylight and Breathing Disturbances Spec, Code touch points).
+    let minimum = HKAppleSleepingBreathingDisturbancesClassification.elevated.minimum
+    #expect(minimum.doubleValue(for: .count()) == 11.0)
+    #expect(HKAppleSleepingBreathingDisturbancesClassification(classifying: minimum) == .elevated)
+    let justBelow = HKQuantity(unit: .count(), doubleValue: 10.99)
+    #expect(HKAppleSleepingBreathingDisturbancesClassification(classifying: justBelow) == .notElevated)
+  }
+
   @Test func aVO2MaxQuantityIsStoredAsIs() throws {
     let unit = HKUnit.literUnit(with: .milli).unitDivided(
       by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute()))

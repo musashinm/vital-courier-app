@@ -564,4 +564,43 @@ import Testing
 
     #expect(try store.dailyValues(day: day("2026-09-27")) == [.steps: DailyValue(value: 8412)])
   }
+
+  @Test func aBreathingDisturbancesNightAcrossAMonthEndKeepsItsRowInTheStartMonthAndItsKeyOnTheWakeDay() async throws {
+    // 23:40 on Aug 31 to 07:10 on Sep 1 in Tokyo, which Sao Paulo (the export zone) sees as 11:40 to 19:10 on Aug 31 (Time in Daylight and Breathing Disturbances Spec, Edge cases and Testing).
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let night = makeSample(
+      type: .breathingDisturbances, start: "2026-08-31T14:40:00Z", end: "2026-08-31T22:10:00Z", value: .quantity(2.4),
+      zone: "Asia/Tokyo")
+    await health.queue(HealthChanges(added: [night]), for: .breathingDisturbances)
+    let destination = FakeDestination()
+    let formats = FormatSettings()
+    formats.selected = [.json, .csv, .markdown]
+    let runner = makeRunner(store: store, health: health, destination: destination, formats: formats)
+
+    _ = await run(runner)
+
+    #expect(
+      destination.text(at: "Vital Courier/json/breathing-disturbances/2026-08.json")?.contains(night.uuid.uuidString)
+        == true)
+    #expect(
+      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-08.csv")?.contains(night.uuid.uuidString)
+        == true)
+    // The September 1 wake-day mark is fresh, so September's month files are written, but without this sample: the JSON has an empty `samples` array and the CSV only its header.
+    #expect(
+      destination.text(at: "Vital Courier/json/breathing-disturbances/2026-09.json")?.contains(night.uuid.uuidString)
+        != true)
+    #expect(
+      destination.text(at: "Vital Courier/csv/breathing-disturbances/2026-09.csv")?.contains(night.uuid.uuidString)
+        != true)
+    #expect(
+      destination.text(at: "Vital Courier/daily/2026-09-01.md")?.contains("vc_breathing_disturbances: 2.4\n") == true)
+    #expect(destination.text(at: "Vital Courier/daily/2026-08-31.md")?.contains("vc_breathing_disturbances") != true)
+
+    await health.queue(HealthChanges(deletedUUIDs: [night.uuid]), for: .breathingDisturbances)
+    _ = await run(runner)
+
+    #expect(destination.text(at: "Vital Courier/daily/2026-09-01.md")?.contains("vc_breathing_disturbances") == false)
+    #expect(try store.dailyValues(day: day("2026-09-01"))[.breathingDisturbances] == nil)
+  }
 }
