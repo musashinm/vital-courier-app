@@ -189,14 +189,14 @@ import Testing
           type: .breathingDisturbances, start: "2026-09-27T02:40:00Z", end: "2026-09-27T10:10:00Z",
           value: .quantity(2.4)),
         makeSample(
-          type: .breathingDisturbances, start: "2026-09-27T16:00:00Z", end: "2026-09-27T17:30:00Z",
+          type: .breathingDisturbances, start: "2026-09-27T05:00:00Z", end: "2026-09-27T08:00:00Z",
           value: .quantity(3.1)),
       ]), for: .breathingDisturbances)
 
     _ = await makeRunner(store: store, health: health).run(trigger: .observerWake, options: .forTrigger(.observerWake))
     {}
 
-    #expect(try store.dailyValues(day: day("2026-09-27"))[.breathingDisturbances] == DailyValue(value: 3.1))
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.breathingDisturbances] == DailyValue(value: 2.4))
   }
 
   @Test func weightUsesTheLatestSampleOfTheDay() async throws {
