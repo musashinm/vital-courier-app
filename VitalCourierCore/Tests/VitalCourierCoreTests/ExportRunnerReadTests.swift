@@ -221,6 +221,7 @@ import Testing
     let health = FakeHealthSource()
     await health.queue(
       HealthChanges(added: [
+        makeSample(type: type, start: "2026-09-27T08:00:00Z", end: "2026-09-27T08:30:00Z", value: .quantity(23.9)),
         makeSample(type: type, start: "2026-09-27T11:00:00Z", end: "2026-09-27T23:00:00Z", value: .quantity(23.7)),
         makeSample(type: type, start: "2026-09-27T21:00:00Z", end: "2026-09-27T21:30:00Z", value: .quantity(23.5)),
       ]), for: type)

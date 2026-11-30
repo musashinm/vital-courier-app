@@ -138,7 +138,10 @@ import VitalCourierCore
   }
 
   @Test func everyOtherTypeHasItsOwnHomeRowSymbol() {
-    // The heart types and cardio fitness share heart.fill, walking + running distance shares steps' figure.walk, resting energy shares active energy's flame.fill, blood oxygen and breathing disturbances share respiratory rate's lungs.fill, the mobility types share walking speed's figure.walk.motion and the body composition types share weight's scalemass.fill, as in Apple's Health app; nothing else may.
+    // The heart types and cardio fitness share heart.fill, walking + running distance shares steps' figure.walk,
+    // resting energy shares active energy's flame.fill, blood oxygen and breathing disturbances share respiratory
+    // rate's lungs.fill, the mobility types share walking speed's figure.walk.motion and the body composition types
+    // share weight's scalemass.fill, as in Apple's Health app; nothing else may.
     let typesWithTheirOwnSymbol = HealthType.allCases.filter {
       $0 != .walkingHeartRateAverage && $0 != .heartRate && $0 != .bloodOxygen && $0 != .walkingRunningDistance
         && $0 != .heartRateVariability && $0 != .restingEnergy && $0 != .cardioFitness && $0 != .walkingStepLength

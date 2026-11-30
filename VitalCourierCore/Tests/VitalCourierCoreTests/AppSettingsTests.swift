@@ -287,7 +287,8 @@ import Testing
   }
 
   @Test func theFixedPreSettingListNeverGainsBodyFatLeanMassOrBMI() {
-    // Existing installs must see the Health sheet before these types are observed (Body Fat, Lean Body Mass and BMI Spec, Edge cases).
+    // Existing installs must see the Health sheet before these types are observed (Body Fat, Lean Body Mass and BMI
+    // Spec, Edge cases).
     let asked = AppSettings.typesAskedAboutBeforeThisSetting
     #expect(!asked.contains(.bodyFatPercentage))
     #expect(!asked.contains(.leanBodyMass))
