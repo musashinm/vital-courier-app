@@ -631,6 +631,55 @@ import Testing
     #expect(try store.dailyValues(day: day("2026-09-01"))[.breathingDisturbances] == nil)
   }
 
+  @Test func bodyCompositionIsExportedInHealthKitUnitsWhileTheNoteShowsPercent() async throws {
+    // 05:00 on Sep 1 in Tokyo is 17:00 on Aug 31 in Sao Paulo (the export zone):
+    // the row and the note key follow the sample's own zone (Body Fat, Lean Body Mass and BMI Spec).
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let start = "2026-08-31T20:00:00Z"
+    let bodyFat = makeSample(type: .bodyFatPercentage, start: start, value: .quantity(0.224), zone: "Asia/Tokyo")
+    let leanMass = makeSample(type: .leanBodyMass, start: start, value: .quantity(55.9), zone: "Asia/Tokyo")
+    let index = makeSample(type: .bodyMassIndex, start: start, value: .quantity(23.5), zone: "Asia/Tokyo")
+    await health.queue(HealthChanges(added: [bodyFat]), for: .bodyFatPercentage)
+    await health.queue(HealthChanges(added: [leanMass]), for: .leanBodyMass)
+    await health.queue(HealthChanges(added: [index]), for: .bodyMassIndex)
+    let destination = FakeDestination()
+    let formats = FormatSettings()
+    formats.selected = [.json, .csv, .markdown]
+    let runner = makeRunner(store: store, health: health, destination: destination, formats: formats)
+
+    _ = await run(runner)
+
+    let root = "Vital Courier/"
+    let fatJSON = destination.text(at: root + "json/body-fat-percentage/2026-09.json")
+    #expect(fatJSON?.contains("\"value\":0.224}") == true)
+    #expect(fatJSON?.contains("\"unit\":\"%\"") == true)
+    #expect(destination.text(at: root + "csv/body-fat-percentage/2026-09.csv")?.contains(",0.224,%,") == true)
+    let leanJSON = destination.text(at: root + "json/lean-body-mass/2026-09.json")
+    #expect(leanJSON?.contains("\"value\":55.9}") == true)
+    #expect(leanJSON?.contains("\"unit\":\"kg\"") == true)
+    #expect(destination.text(at: root + "csv/lean-body-mass/2026-09.csv")?.contains(",55.9,kg,") == true)
+    let indexJSON = destination.text(at: root + "json/body-mass-index/2026-09.json")
+    #expect(indexJSON?.contains("\"value\":23.5}") == true)
+    #expect(indexJSON?.contains("\"unit\":\"count\"") == true)
+    #expect(destination.text(at: root + "csv/body-mass-index/2026-09.csv")?.contains(",23.5,count,") == true)
+    #expect(
+      destination.text(at: root + "json/body-fat-percentage/2026-08.json")?.contains(bodyFat.uuid.uuidString) != true)
+    let septemberFirst = destination.text(at: root + "daily/2026-09-01.md")
+    #expect(septemberFirst?.contains("vc_body_fat_pct: 22.4\n") == true)
+    #expect(septemberFirst?.contains("vc_lean_body_mass_kg: 55.9\n") == true)
+    #expect(septemberFirst?.contains("vc_bmi: 23.5\n") == true)
+    #expect(destination.text(at: root + "daily/2026-08-31.md")?.contains("vc_body_fat_pct") != true)
+
+    await health.queue(HealthChanges(deletedUUIDs: [bodyFat.uuid]), for: .bodyFatPercentage)
+    _ = await run(runner)
+
+    let afterDeletion = destination.text(at: root + "daily/2026-09-01.md")
+    #expect(afterDeletion?.contains("vc_body_fat_pct") == false)
+    #expect(afterDeletion?.contains("vc_lean_body_mass_kg: 55.9\n") == true)
+    #expect(try store.dailyValues(day: day("2026-09-01"))[.bodyFatPercentage] == nil)
+  }
+
   @Test func aBreathingDisturbancesNightStartingInAnotherZonesAugustStaysInAugustFilesNotTheExportZonesSeptember()
     async throws
   {
