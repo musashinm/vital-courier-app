@@ -669,7 +669,12 @@ import Testing
     #expect(septemberFirst?.contains("vc_body_fat_pct: 22.4\n") == true)
     #expect(septemberFirst?.contains("vc_lean_body_mass_kg: 55.9\n") == true)
     #expect(septemberFirst?.contains("vc_bmi: 23.5\n") == true)
-    #expect(destination.text(at: root + "daily/2026-08-31.md")?.contains("vc_body_fat_pct") != true)
+    // Nothing of this sample lands in Sao Paulo's August: no raw file and no note for Aug 31.
+    for folder in ["body-fat-percentage", "lean-body-mass", "body-mass-index"] {
+      #expect(!destination.paths.contains(root + "json/\(folder)/2026-08.json"))
+      #expect(!destination.paths.contains(root + "csv/\(folder)/2026-08.csv"))
+    }
+    #expect(!destination.paths.contains(root + "daily/2026-08-31.md"))
 
     await health.queue(HealthChanges(deletedUUIDs: [bodyFat.uuid]), for: .bodyFatPercentage)
     _ = await run(runner)
@@ -677,6 +682,7 @@ import Testing
     let afterDeletion = destination.text(at: root + "daily/2026-09-01.md")
     #expect(afterDeletion?.contains("vc_body_fat_pct") == false)
     #expect(afterDeletion?.contains("vc_lean_body_mass_kg: 55.9\n") == true)
+    #expect(afterDeletion?.contains("vc_bmi: 23.5\n") == true)
     #expect(try store.dailyValues(day: day("2026-09-01"))[.bodyFatPercentage] == nil)
   }
 
