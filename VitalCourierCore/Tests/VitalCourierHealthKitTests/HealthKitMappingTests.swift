@@ -15,7 +15,7 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.sampleType(for: .restingHeartRate) == HKQuantityType(.restingHeartRate))
     #expect(HealthKitMapping.sampleType(for: .sleep) == HKCategoryType(.sleepAnalysis))
     #expect(HealthKitMapping.sampleType(for: .weight) == HKQuantityType(.bodyMass))
-    #expect(HealthKitMapping.readTypes.count == 24)
+    #expect(HealthKitMapping.readTypes.count == 27)
   }
 
   @Test func samplesAreStoredInSIUnits() throws {
@@ -111,8 +111,8 @@ private func date(_ iso: String) -> Date {
   @Test func cycleTypesMapToTheirHealthKitTypes() {
     #expect(HealthKitMapping.sampleType(for: .menstrualFlow) == HKCategoryType(.menstrualFlow))
     #expect(HealthKitMapping.sampleType(for: .spotting) == HKCategoryType(.intermenstrualBleeding))
-    #expect(HealthKitMapping.readTypes.count == 24)
-    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 26)
+    #expect(HealthKitMapping.readTypes.count == 27)
+    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 29)
     #expect(HealthKitMapping.storedUnit(for: .menstrualFlow) == nil)
     #expect(HealthKitMapping.statisticUnit(for: .spotting) == nil)
   }
@@ -259,6 +259,19 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.storedUnit(for: .breathingDisturbances) == .count())
     #expect(HealthKitMapping.statisticUnit(for: .breathingDisturbances) == nil)
     #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.appleSleepingBreathingDisturbances)))
+  }
+
+  @Test func bodyCompositionTypesMapToTheirHealthKitTypes() {
+    #expect(HealthKitMapping.sampleType(for: .bodyFatPercentage) == HKQuantityType(.bodyFatPercentage))
+    #expect(HealthKitMapping.sampleType(for: .leanBodyMass) == HKQuantityType(.leanBodyMass))
+    #expect(HealthKitMapping.sampleType(for: .bodyMassIndex) == HKQuantityType(.bodyMassIndex))
+    #expect(HealthKitMapping.storedUnit(for: .bodyFatPercentage) == .percent())
+    #expect(HealthKitMapping.storedUnit(for: .leanBodyMass) == .gramUnit(with: .kilo))
+    #expect(HealthKitMapping.storedUnit(for: .bodyMassIndex) == .count())
+    for type in [HealthType.bodyFatPercentage, .leanBodyMass, .bodyMassIndex] {
+      #expect(HealthKitMapping.statisticUnit(for: type) == nil)
+      #expect(HealthKitMapping.readTypes.contains(HealthKitMapping.sampleType(for: type)))
+    }
   }
 
   @Test func heartRateVariabilityMapsToItsHealthKitType() {
@@ -422,6 +435,36 @@ private func date(_ iso: String) -> Date {
     #expect(try HealthKitMapping.storedValue(percentage, for: .doubleSupportTime) == 0.284)
     #expect(HKUnit.percent().unitString == HealthType.walkingAsymmetry.siUnit)
     #expect(HKUnit.percent().unitString == HealthType.doubleSupportTime.siUnit)
+  }
+
+  @Test func aBodyFatQuantityIsStoredAsAFraction() throws {
+    let percentage = HKQuantity(unit: .percent(), doubleValue: 0.224)
+    #expect(try HealthKitMapping.storedValue(percentage, for: .bodyFatPercentage) == 0.224)
+    #expect(HKUnit.percent().unitString == HealthType.bodyFatPercentage.siUnit)
+  }
+
+  @Test func aLeanBodyMassInPoundsIsStoredInKilograms() throws {
+    let pounds = HKQuantity(unit: .pound(), doubleValue: 154.324)
+    let kilograms = try HealthKitMapping.storedValue(pounds, for: .leanBodyMass)
+    #expect(abs(kilograms - 70) < 0.001)
+    let native = HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: 55.9)
+    #expect(try HealthKitMapping.storedValue(native, for: .leanBodyMass) == 55.9)
+    #expect(HKUnit.gramUnit(with: .kilo).unitString == HealthType.leanBodyMass.siUnit)
+  }
+
+  @Test func aBodyMassIndexQuantityIsStoredAsACount() throws {
+    let index = HKQuantity(unit: .count(), doubleValue: 23.5)
+    #expect(try HealthKitMapping.storedValue(index, for: .bodyMassIndex) == 23.5)
+    #expect(HKUnit.count().unitString == HealthType.bodyMassIndex.siUnit)
+  }
+
+  @Test func bodyCompositionInAnIncompatibleUnitIsAnErrorNotACrash() {
+    // Percent against count isn't tested: both are dimensionless, so HealthKit may treat them as compatible.
+    let kilograms = HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: 55.9)
+    let count = HKQuantity(unit: .count(), doubleValue: 23.5)
+    #expect(throws: HealthKitMappingError.self) { try HealthKitMapping.storedValue(kilograms, for: .bodyFatPercentage) }
+    #expect(throws: HealthKitMappingError.self) { try HealthKitMapping.storedValue(count, for: .leanBodyMass) }
+    #expect(throws: HealthKitMappingError.self) { try HealthKitMapping.storedValue(kilograms, for: .bodyMassIndex) }
   }
 
   @Test func flowValuesBecomeTheirNames() {

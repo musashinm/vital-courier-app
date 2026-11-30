@@ -47,7 +47,7 @@ Only the formats you turned on are written. Turning one off deletes nothing.
 
 - A sample's zone is the one in its HealthKit metadata (`HKMetadataKeyTimeZone`) when that is present and valid. Otherwise it's the phone's zone at the moment the app first indexes the sample, and that stays frozen.
 - A JSON or CSV sample goes in the month of its `start`, in that sample's zone.
-- Weight, menstrual flow and spotting count on the day of the sample's `start`, in that sample's zone.
+- Weight, body fat percentage, lean body mass, body mass index, menstrual flow and spotting count on the day of the sample's `start`, in that sample's zone.
 - Sleep, wrist temperature and breathing disturbances belong to the wake day: for sleep, the day the last asleep sample of the night ends; for wrist temperature and breathing disturbances, the day their sample ends; all in that sample's zone.
 - Twenty types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, resting energy, flights climbed, stand minutes, time in daylight, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
 
@@ -80,6 +80,9 @@ One row per type. The `type` column is the JSON `type` field, `folder` is the fo
 | `bloodOxygen` | `blood-oxygen` | `%` (HealthKit's percent unit, a 0 to 1 fraction) |
 | `sleep` | `sleep` | `category` |
 | `weight` | `weight` | `kg` |
+| `bodyFatPercentage` | `body-fat-percentage` | `%` (HealthKit's percent unit, a 0 to 1 fraction) |
+| `leanBodyMass` | `lean-body-mass` | `kg` |
+| `bodyMassIndex` | `body-mass-index` | `count` (BMI, kg/m²) |
 | `wristTemperature` | `wrist-temperature` | `degC` |
 | `menstrualFlow` | `menstrual-flow` | `category` |
 | `spotting` | `spotting` | `category` |

@@ -17,7 +17,9 @@ enum CycleRowText {
     case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
       .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime,
       .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness, .respiratoryRate,
-      .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .wristTemperature:
+      .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage, .leanBodyMass,
+      .bodyMassIndex,
+      .wristTemperature:
       return ""
     }
   }

@@ -77,7 +77,8 @@ enum ObserverRegistration {
     case .steps, .exerciseMinutes, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed,
       .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage,
       .heartRateVariability, .cardioFitness, .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen,
-      .sleep, .weight, .wristTemperature, .menstrualFlow, .spotting:
+      .sleep, .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature, .menstrualFlow,
+      .spotting:
       .immediate
     }
   }

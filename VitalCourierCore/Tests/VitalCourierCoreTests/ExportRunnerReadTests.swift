@@ -214,6 +214,38 @@ import Testing
     #expect(try store.dailyValues(day: day("2026-09-27"))[.weight] == DailyValue(value: 72.1))
   }
 
+  // The store doesn't interpret the value, so one pair serves all three (Body Fat, Lean Body Mass and BMI Spec).
+  @Test(arguments: [HealthType.bodyFatPercentage, .leanBodyMass, .bodyMassIndex])
+  func bodyCompositionUsesTheLatestSampleOfTheDay(type: HealthType) async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await health.queue(
+      HealthChanges(added: [
+        makeSample(type: type, start: "2026-09-27T11:00:00Z", end: "2026-09-27T23:00:00Z", value: .quantity(23.7)),
+        makeSample(type: type, start: "2026-09-27T21:00:00Z", end: "2026-09-27T21:30:00Z", value: .quantity(23.5)),
+      ]), for: type)
+
+    _ = await makeRunner(store: store, health: health).run(trigger: .observerWake, options: .forTrigger(.observerWake))
+    {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27"))[type] == DailyValue(value: 23.7))
+  }
+
+  @Test func deletingTheDaysOnlyBodyFatSampleClearsItsValue() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let sample = makeSample(type: .bodyFatPercentage, start: "2026-09-27T12:00:00Z", value: .quantity(0.224))
+    await health.queue(HealthChanges(added: [sample]), for: .bodyFatPercentage)
+    let runner = makeRunner(store: store, health: health)
+
+    _ = await runner.run(trigger: .observerWake, options: .forTrigger(.observerWake)) {}
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.bodyFatPercentage] == DailyValue(value: 0.224))
+
+    await health.queue(HealthChanges(deletedUUIDs: [sample.uuid]), for: .bodyFatPercentage)
+    _ = await runner.run(trigger: .observerWake, options: .forTrigger(.observerWake)) {}
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.bodyFatPercentage] == nil)
+  }
+
   @Test func sleepUsesTheAggregatorAndTheUsersPick() async throws {
     let store = try LocalStore.inMemory()
     try store.setSleepSourcePreference("iPhone")

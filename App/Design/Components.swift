@@ -183,6 +183,9 @@ extension HealthType {
     case .bloodOxygen: String(localized: "Blood oxygen")
     case .sleep: String(localized: "Sleep")
     case .weight: String(localized: "Weight")
+    case .bodyFatPercentage: String(localized: "Body fat percentage")
+    case .leanBodyMass: String(localized: "Lean body mass")
+    case .bodyMassIndex: String(localized: "Body mass index")
     case .wristTemperature: String(localized: "Wrist temperature")
     case .menstrualFlow: String(localized: "Menstrual flow")
     case .spotting: String(localized: "Spotting")
@@ -213,7 +216,7 @@ extension HealthType {
     case .bloodGlucose: "waveform.path.ecg.rectangle.fill"
     case .bloodOxygen: "lungs.fill"
     case .sleep: "bed.double.fill"
-    case .weight: "scalemass.fill"
+    case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex: "scalemass.fill"
     case .wristTemperature: "thermometer.medium"
     case .menstrualFlow: "drop.fill"
     case .spotting: "drop"
