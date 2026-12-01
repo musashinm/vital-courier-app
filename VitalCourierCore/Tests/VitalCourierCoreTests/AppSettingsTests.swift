@@ -118,7 +118,8 @@ import Testing
     let knownIn042 = enabled.filter {
       ![
         HealthType.cardioFitness, .walkingSpeed, .wristTemperature, .walkingStepLength, .walkingAsymmetry,
-        .doubleSupportTime, .timeInDaylight, .breathingDisturbances,
+        .doubleSupportTime, .timeInDaylight, .breathingDisturbances, .bodyFatPercentage, .leanBodyMass,
+        .bodyMassIndex,
       ].contains($0)
     }
     #expect(HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout) == knownIn042)
@@ -145,8 +146,10 @@ import Testing
 
     settings.recordHealthTypesAskedAbout([.cardioFitness, .walkingSpeed, .wristTemperature])
     let knownIn043 = enabled.filter {
-      ![HealthType.walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .timeInDaylight, .breathingDisturbances]
-        .contains($0)
+      ![
+        HealthType.walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .timeInDaylight, .breathingDisturbances,
+        .bodyFatPercentage, .leanBodyMass, .bodyMassIndex,
+      ].contains($0)
     }
     #expect(HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout) == knownIn043)
     #expect(knownIn043.count == 19)
@@ -176,7 +179,10 @@ import Testing
     #expect(
       Set(observedAfter).subtracting(observedBefore) == [.walkingStepLength, .walkingAsymmetry, .doubleSupportTime])
     #expect(observedAfter.count == 22)
-    let knownIn044 = enabled.filter { ![HealthType.timeInDaylight, .breathingDisturbances].contains($0) }
+    let knownIn044 = enabled.filter {
+      ![HealthType.timeInDaylight, .breathingDisturbances, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex]
+        .contains($0)
+    }
     #expect(observedAfter == knownIn044)
   }
 
@@ -201,6 +207,33 @@ import Testing
     settings.recordHealthTypesAskedAbout([.timeInDaylight, .breathingDisturbances])
     let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
     #expect(observedAfter.count == 24)
+    let knownIn045 = enabled.filter { ![HealthType.bodyFatPercentage, .leanBodyMass, .bodyMassIndex].contains($0) }
+    #expect(observedAfter == knownIn045)
+  }
+
+  @Test func aPersisted045AskedSetLeavesTheNewTypesUnobservedUntilRecorded() throws {
+    // A 0.4.5 install persisted 24 base types; the new three stay unobserved until the sheet is answered.
+    let storage = InMemoryStorage()
+    let settings = AppSettings(storage: storage)
+    storage.set(
+      try JSONEncoder().encode([
+        "steps", "exerciseMinutes", "activeEnergy", "walkingRunningDistance", "restingEnergy", "flightsClimbed",
+        "standMinutes", "timeInDaylight", "walkingSpeed", "walkingStepLength", "walkingAsymmetry",
+        "doubleSupportTime", "restingHeartRate", "walkingHeartRateAverage", "heartRate", "heartRateVariability",
+        "cardioFitness", "respiratoryRate", "breathingDisturbances", "bloodGlucose", "bloodOxygen", "sleep", "weight",
+        "wristTemperature",
+      ]), forKey: AppSettings.Key.healthTypesAskedAbout)
+    let enabled = HealthType.enabledTypes(cycleTrackingEnabled: false)
+
+    let observedBefore = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
+    #expect(!observedBefore.contains(.bodyFatPercentage))
+    #expect(!observedBefore.contains(.leanBodyMass))
+    #expect(!observedBefore.contains(.bodyMassIndex))
+    #expect(observedBefore.count == 24)
+
+    settings.recordHealthTypesAskedAbout([.bodyFatPercentage, .leanBodyMass, .bodyMassIndex])
+    let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
+    #expect(observedAfter.count == 27)
     #expect(observedAfter == enabled)
   }
 
@@ -251,6 +284,15 @@ import Testing
     let asked = AppSettings.typesAskedAboutBeforeThisSetting
     #expect(!asked.contains(.timeInDaylight))
     #expect(!asked.contains(.breathingDisturbances))
+  }
+
+  @Test func theFixedPreSettingListNeverGainsBodyFatLeanMassOrBMI() {
+    // Existing installs must see the Health sheet before these types are observed (Body Fat, Lean Body Mass and BMI
+    // Spec, Edge cases).
+    let asked = AppSettings.typesAskedAboutBeforeThisSetting
+    #expect(!asked.contains(.bodyFatPercentage))
+    #expect(!asked.contains(.leanBodyMass))
+    #expect(!asked.contains(.bodyMassIndex))
   }
 
   @Test func concurrentRecordingsOfDifferentTypesAllSurvive() async {

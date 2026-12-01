@@ -26,6 +26,9 @@ import Testing
     #expect(HealthType.bloodOxygen.statisticsAggregation == .averageMinMax)
     #expect(HealthType.sleep.statisticsAggregation == nil)
     #expect(HealthType.weight.statisticsAggregation == nil)
+    #expect(HealthType.bodyFatPercentage.statisticsAggregation == nil)
+    #expect(HealthType.leanBodyMass.statisticsAggregation == nil)
+    #expect(HealthType.bodyMassIndex.statisticsAggregation == nil)
     #expect(HealthType.wristTemperature.statisticsAggregation == nil)
     #expect(HealthType.breathingDisturbances.statisticsAggregation == nil)
     #expect(HealthType.menstrualFlow.statisticsAggregation == nil)
@@ -112,6 +115,19 @@ import Testing
     #expect(HealthType.breathingDisturbances.folderName == "breathing-disturbances")
     #expect(HealthType.breathingDisturbances.siUnit == "count")
     #expect(!HealthType.breathingDisturbances.usesStatisticsQuery)
+  }
+
+  @Test func bodyCompositionTypesKeepHealthKitUnitsAndSkipTheStatisticsQuery() {
+    #expect(HealthType.bodyFatPercentage.folderName == "body-fat-percentage")
+    #expect(HealthType.leanBodyMass.folderName == "lean-body-mass")
+    #expect(HealthType.bodyMassIndex.folderName == "body-mass-index")
+    #expect(HealthType.bodyFatPercentage.siUnit == "%")
+    #expect(HealthType.leanBodyMass.siUnit == "kg")
+    #expect(HealthType.bodyMassIndex.siUnit == "count")
+    for type in [HealthType.bodyFatPercentage, .leanBodyMass, .bodyMassIndex] {
+      #expect(!type.usesStatisticsQuery)
+      #expect(!HealthType.nightlySampleTypes.contains(type))
+    }
   }
 
   @Test func nightlySampleTypesAreWristTemperatureAndBreathingDisturbances() {

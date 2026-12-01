@@ -51,7 +51,7 @@ extension HealthType {
     case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
       .standMinutes:
       .activity
-    case .weight, .wristTemperature: .bodyMeasurements
+    case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature: .bodyMeasurements
     case .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime: .mobility
     case .menstrualFlow, .spotting: .cycleTracking
     case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness: .heart

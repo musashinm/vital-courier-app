@@ -36,6 +36,9 @@ public enum HealthKitMapping {
     case .bloodOxygen: HKQuantityType(.oxygenSaturation)
     case .sleep: HKCategoryType(.sleepAnalysis)
     case .weight: HKQuantityType(.bodyMass)
+    case .bodyFatPercentage: HKQuantityType(.bodyFatPercentage)
+    case .leanBodyMass: HKQuantityType(.leanBodyMass)
+    case .bodyMassIndex: HKQuantityType(.bodyMassIndex)
     case .wristTemperature: HKQuantityType(.appleSleepingWristTemperature)
     case .menstrualFlow: HKCategoryType(.menstrualFlow)
     case .spotting: HKCategoryType(.intermenstrualBleeding)
@@ -55,7 +58,7 @@ public enum HealthKitMapping {
   /// The SI unit samples are stored in (`HealthType.siUnit`). Categories have none.
   public static func storedUnit(for type: HealthType) -> HKUnit? {
     switch type {
-    case .steps, .flightsClimbed, .breathingDisturbances: .count()
+    case .steps, .flightsClimbed, .breathingDisturbances, .bodyMassIndex: .count()
     case .exerciseMinutes, .standMinutes, .timeInDaylight, .heartRateVariability: .second()
     case .activeEnergy, .restingEnergy: .joule()
     case .walkingRunningDistance, .walkingStepLength: .meter()
@@ -65,8 +68,8 @@ public enum HealthKitMapping {
     case .wristTemperature: .degreeCelsius()
     case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .respiratoryRate: .count().unitDivided(by: .second())
     case .bloodGlucose: .gram().unitDivided(by: .liter())
-    case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime: .percent()
-    case .weight: .gramUnit(with: .kilo)
+    case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime, .bodyFatPercentage: .percent()
+    case .weight, .leanBodyMass: .gramUnit(with: .kilo)
     case .sleep, .menstrualFlow, .spotting: nil
     }
   }
@@ -86,7 +89,9 @@ public enum HealthKitMapping {
     case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .respiratoryRate: .count().unitDivided(by: .minute())
     case .bloodGlucose: .gramUnit(with: .milli).unitDivided(by: .literUnit(with: .deci))
     case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime: .percent()
-    case .weight, .wristTemperature, .breathingDisturbances, .sleep, .menstrualFlow, .spotting: nil
+    case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature, .breathingDisturbances, .sleep,
+      .menstrualFlow, .spotting:
+      nil
     }
   }
 
@@ -139,7 +144,7 @@ public enum HealthKitMapping {
       .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime,
       .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability,
       .cardioFitness, .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight,
-      .wristTemperature:
+      .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature:
       sleepValueName(rawValue: rawValue)
     }
   }

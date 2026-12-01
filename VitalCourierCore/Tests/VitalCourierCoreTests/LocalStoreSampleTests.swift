@@ -255,6 +255,16 @@ import Testing
     #expect(try dirtyDays(store, type: .weight) == [day("2026-09-27")])
   }
 
+  @Test func aBodyFatSampleAcrossMidnightDirtiesOnlyItsStartDay() throws {
+    // Weight's start-day rule: no wake day, no overlap spreading (Body Fat, Lean Body Mass and BMI Spec).
+    let store = try LocalStore.inMemory()
+    let sample = makeSample(
+      type: .bodyFatPercentage, start: "2026-09-28T02:30:00Z", end: "2026-09-28T03:30:00Z", value: .quantity(0.224))
+    try store.applyChanges(HealthChanges(added: [sample]), for: .bodyFatPercentage, fallbackTimeZone: saoPaulo)
+
+    #expect(try dirtyDays(store, type: .bodyFatPercentage) == [day("2026-09-27")])
+  }
+
   @Test func aStoredZoneDifferentFromTheQueryZoneDirtiesTheQueryZoneDays() throws {
     let store = try LocalStore.inMemory()
     // 03:30 to 04:30 in Lisbon is 23:30 on the 27th to 00:30 on the 28th in Sao Paulo, where the statistics are queried.

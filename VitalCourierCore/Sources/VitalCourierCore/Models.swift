@@ -24,6 +24,9 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   case bloodOxygen
   case sleep
   case weight
+  case bodyFatPercentage
+  case leanBodyMass
+  case bodyMassIndex
   case wristTemperature
   case menstrualFlow
   case spotting
@@ -33,7 +36,8 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed, .standMinutes,
     .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate,
     .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness, .respiratoryRate,
-    .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .wristTemperature,
+    .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage, .leanBodyMass,
+    .bodyMassIndex, .wristTemperature,
   ]
   /// Exported only while Cycle tracking is on (Cycle Tracking Spec).
   public static let cycleTypes: [HealthType] = [.menstrualFlow, .spotting]
@@ -77,6 +81,9 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .bloodOxygen: "blood-oxygen"
     case .sleep: "sleep"
     case .weight: "weight"
+    case .bodyFatPercentage: "body-fat-percentage"
+    case .leanBodyMass: "lean-body-mass"
+    case .bodyMassIndex: "body-mass-index"
     case .wristTemperature: "wrist-temperature"
     case .menstrualFlow: "menstrual-flow"
     case .spotting: "spotting"
@@ -86,7 +93,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   /// SI unit written to the JSON `unit` field. Sample values are stored in this unit.
   public var siUnit: String {
     switch self {
-    case .steps, .flightsClimbed, .breathingDisturbances: "count"
+    case .steps, .flightsClimbed, .breathingDisturbances, .bodyMassIndex: "count"
     case .exerciseMinutes, .standMinutes, .timeInDaylight, .heartRateVariability: "s"
     case .activeEnergy, .restingEnergy: "J"
     case .walkingRunningDistance, .walkingStepLength: "m"
@@ -95,9 +102,9 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .wristTemperature: "degC"
     case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .respiratoryRate: "count/s"
     case .bloodGlucose: "g/L"
-    case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime: "%"
+    case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime, .bodyFatPercentage: "%"
     case .sleep, .menstrualFlow, .spotting: "category"
-    case .weight: "kg"
+    case .weight, .leanBodyMass: "kg"
     }
   }
 
@@ -111,7 +118,9 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
       .walkingHeartRateAverage, .cardioFitness:
       .average
     case .heartRate, .heartRateVariability, .respiratoryRate, .bloodGlucose, .bloodOxygen: .averageMinMax
-    case .sleep, .weight, .wristTemperature, .breathingDisturbances, .menstrualFlow, .spotting: nil
+    case .sleep, .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature,
+      .breathingDisturbances, .menstrualFlow, .spotting:
+      nil
     }
   }
 

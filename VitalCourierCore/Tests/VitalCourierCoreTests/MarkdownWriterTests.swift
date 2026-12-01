@@ -46,6 +46,9 @@ import Testing
     summary.sleepREMHours = 1.556
     summary.sleepSource = "Kleber's Apple Watch"
     summary.weightKg = 72.44
+    summary.bodyFatPercent = 22.44
+    summary.leanBodyMassKg = 55.94
+    summary.bodyMassIndex = 23.46
     summary.wristTemperatureCelsius = 35.416
 
     #expect(
@@ -87,6 +90,9 @@ import Testing
         vc_sleep_rem_hours: 1.56
         vc_sleep_source: "Kleber's Apple Watch"
         vc_weight_kg: 72.4
+        vc_body_fat_pct: 22.4
+        vc_lean_body_mass_kg: 55.9
+        vc_bmi: 23.5
         vc_wrist_temp_c: 35.42
         vc_schema: 1
         ---
@@ -261,6 +267,54 @@ import Testing
     let note = text(summary)
     #expect(!note.contains("vc_daylight_minutes"))
     #expect(!note.contains("vc_breathing_disturbances"))
+  }
+
+  @Test func leavesOutBodyFatLeanMassAndBMIWhenThereAreNone() {
+    let summary = DailySummary(day: day("2026-09-27"), values: [.steps: DailyValue(value: 100)])
+    let note = text(summary)
+    #expect(!note.contains("vc_body_fat_pct"))
+    #expect(!note.contains("vc_lean_body_mass_kg"))
+    #expect(!note.contains("vc_bmi"))
+  }
+
+  @Test func writesBodyFatWithoutWeight() {
+    // Each key is independent: a weigh-in may have body fat without weight (Body Fat, Lean Body Mass and BMI Spec).
+    let summary = DailySummary(day: day("2026-09-27"), values: [.bodyFatPercentage: DailyValue(value: 0.224)])
+    let note = text(summary)
+    #expect(note.contains("vc_body_fat_pct: 22.4\n"))
+    #expect(!note.contains("vc_weight_kg"))
+  }
+
+  @Test func theSummaryTakesBodyFatLeanMassAndBMIFromTheStoredDailyValues() throws {
+    let summary = DailySummary(
+      day: day("2026-09-27"),
+      values: [
+        .bodyFatPercentage: DailyValue(value: 0.2244),
+        .leanBodyMass: DailyValue(value: 55.94),
+        .bodyMassIndex: DailyValue(value: 23.46),
+      ])
+    #expect(abs(try #require(summary.bodyFatPercent) - 22.44) < 1e-9)
+    #expect(summary.leanBodyMassKg == 55.94)
+    #expect(summary.bodyMassIndex == 23.46)
+    let note = text(summary)
+    #expect(note.contains("vc_body_fat_pct: 22.4\n"))
+    #expect(note.contains("vc_lean_body_mass_kg: 55.9\n"))
+    #expect(note.contains("vc_bmi: 23.5\n"))
+  }
+
+  @Test func roundsBodyFatLeanMassAndBMIToOneDecimal() {
+    // One decimal, rounded, like weight (Body Fat, Lean Body Mass and BMI Spec, Output).
+    let summary = DailySummary(
+      day: day("2026-09-27"),
+      values: [
+        .bodyFatPercentage: DailyValue(value: 0.2246),
+        .leanBodyMass: DailyValue(value: 55.96),
+        .bodyMassIndex: DailyValue(value: 23.44),
+      ])
+    let note = text(summary)
+    #expect(note.contains("vc_body_fat_pct: 22.5\n"))
+    #expect(note.contains("vc_lean_body_mass_kg: 56.0\n"))
+    #expect(note.contains("vc_bmi: 23.4\n"))
   }
 
   @Test func writesAZeroBreathingDisturbancesNightAsZero() {

@@ -237,10 +237,11 @@ public final class ExportRunner: Sendable {
       return try await health.dailyStatistic(for: entry.type, day: entry.day, timeZone: zone).map {
         DailyValue(value: $0.value, minimum: $0.minimum, maximum: $0.maximum)
       }
-    case .weight:
-      let latest = try store.samples(type: .weight, fromDay: entry.day, toDay: entry.day).max { $0.end < $1.end }
-      guard let latest, case .quantity(let kilograms) = latest.value else { return nil }
-      return DailyValue(value: kilograms)
+    case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex:
+      // One sample per weigh-in: latest end wins (Body Fat, Lean Body Mass and BMI Spec).
+      let latest = try store.samples(type: entry.type, fromDay: entry.day, toDay: entry.day).max { $0.end < $1.end }
+      guard let latest, case .quantity(let value) = latest.value else { return nil }
+      return DailyValue(value: value)
     case .wristTemperature, .breathingDisturbances:
       // A night's sample counts on the day it ends, like sleep, so it may be stored on the day before (VO2 Max, Walking Speed and Wrist Temperature Spec and Time in Daylight and Breathing Disturbances Spec, Day assignment).
       let latest = try store.samples(type: entry.type, fromDay: entry.day.adding(days: -1), toDay: entry.day)

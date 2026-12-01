@@ -10,14 +10,18 @@ import Testing
         .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
         .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime,
         .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness,
-        .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .wristTemperature,
+        .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage,
+        .leanBodyMass, .bodyMassIndex,
+        .wristTemperature,
       ])
     #expect(
       HealthType.enabledTypes(cycleTrackingEnabled: true) == [
         .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
         .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime,
         .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness,
-        .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .wristTemperature,
+        .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage,
+        .leanBodyMass, .bodyMassIndex,
+        .wristTemperature,
         .menstrualFlow, .spotting,
       ])
     #expect(HealthType.baseTypes + HealthType.cycleTypes == HealthType.allCases)

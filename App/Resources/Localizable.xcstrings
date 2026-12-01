@@ -1448,6 +1448,26 @@
         }
       }
     },
+    "Body fat percentage" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percentual de gordura corporal"
+          }
+        }
+      }
+    },
+    "Body mass index" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Índice de massa corporal"
+          }
+        }
+      }
+    },
     "Body Measurements" : {
       "localizations" : {
         "pt-BR" : {
@@ -2079,6 +2099,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Última conclusão: %@."
+          }
+        }
+      }
+    },
+    "Lean body mass" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Massa corporal magra"
           }
         }
       }

@@ -12,8 +12,7 @@ let pendingIdentifiersByCategory: [HealthCategory: [String]] = [
     "distanceSkatingSports", "appleStandHour", "workout",
   ],
   .bodyMeasurements: [
-    "height", "bodyMassIndex", "leanBodyMass", "bodyFatPercentage", "waistCircumference", "hipCircumference",
-    "electrodermalActivity",
+    "height", "waistCircumference", "hipCircumference", "electrodermalActivity",
   ],
   .cycleTracking: [
     "basalBodyTemperature", "infrequentMenstrualCycles", "irregularMenstrualCycles",

@@ -53,6 +53,12 @@ public struct DailySummary: Equatable, Sendable {
   public var sleepREMHours: Double?
   public var sleepSource: String?
   public var weightKg: Double?
+  /// Percent (0–100); the stored value is HealthKit's 0–1 fraction.
+  public var bodyFatPercent: Double?
+  public var leanBodyMassKg: Double?
+  /// Body mass index (kg/m²), as stored by a scale, another app or a manual entry;
+  /// never computed (Body Fat, Lean Body Mass and BMI Spec).
+  public var bodyMassIndex: Double?
   /// °C, absolute (the Health app shows it against a baseline HealthKit doesn't expose).
   public var wristTemperatureCelsius: Double?
   public var menstrualFlow: String?
@@ -102,6 +108,10 @@ public struct DailySummary: Equatable, Sendable {
     sleepREMHours = values[.sleep]?.remHours
     sleepSource = values[.sleep]?.source
     weightKg = values[.weight]?.value
+    // The stored value is HealthKit's 0–1 fraction; the note reads in percent.
+    bodyFatPercent = values[.bodyFatPercentage].map { $0.value * 100 }
+    leanBodyMassKg = values[.leanBodyMass]?.value
+    bodyMassIndex = values[.bodyMassIndex]?.value
     wristTemperatureCelsius = values[.wristTemperature]?.value
     menstrualFlow = cycle?.flow
     periodStart = cycle?.periodStart ?? false
@@ -174,6 +184,9 @@ public enum MarkdownWriter {
     "vc_sleep_rem_hours",
     "vc_sleep_source",
     "vc_weight_kg",
+    "vc_body_fat_pct",
+    "vc_lean_body_mass_kg",
+    "vc_bmi",
     "vc_wrist_temp_c",
     "vc_menstrual_flow",
     "vc_period_start",
@@ -223,7 +236,7 @@ public enum MarkdownWriter {
     if let hours = summary.sleepDeepHours { lines.append("vc_sleep_deep_hours: \(twoDecimals(hours))") }
     if let hours = summary.sleepREMHours { lines.append("vc_sleep_rem_hours: \(twoDecimals(hours))") }
     if let source = summary.sleepSource { lines.append("vc_sleep_source: \(quoted(source))") }
-    if let kilograms = summary.weightKg { lines.append("vc_weight_kg: \(oneDecimal(kilograms))") }
+    appendBodyMeasurementLines(for: summary, to: &lines)
     if let celsius = summary.wristTemperatureCelsius { lines.append("vc_wrist_temp_c: \(twoDecimals(celsius))") }
     // Flags are written only when true (Cycle Tracking Spec, Output).
     if let flow = summary.menstrualFlow { lines.append("vc_menstrual_flow: \(flow)") }
@@ -262,6 +275,15 @@ public enum MarkdownWriter {
     if let disturbances = summary.breathingDisturbances {
       lines.append("vc_breathing_disturbances: \(oneDecimal(disturbances))")
     }
+  }
+
+  /// Weight, body fat, lean body mass and BMI, right after the sleep lines. Kept out of `note(for:)` so its
+  /// body stays within SwiftLint's length limit (Body Fat, Lean Body Mass and BMI Spec).
+  private static func appendBodyMeasurementLines(for summary: DailySummary, to lines: inout [String]) {
+    if let kilograms = summary.weightKg { lines.append("vc_weight_kg: \(oneDecimal(kilograms))") }
+    if let percent = summary.bodyFatPercent { lines.append("vc_body_fat_pct: \(oneDecimal(percent))") }
+    if let kilograms = summary.leanBodyMassKg { lines.append("vc_lean_body_mass_kg: \(oneDecimal(kilograms))") }
+    if let index = summary.bodyMassIndex { lines.append("vc_bmi: \(oneDecimal(index))") }
   }
 
   /// Fixed locale so the decimal separator is always `.`, whatever the device language.

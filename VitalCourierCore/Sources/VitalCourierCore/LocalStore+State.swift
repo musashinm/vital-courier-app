@@ -2,7 +2,17 @@ import Foundation
 import GRDB
 
 public struct DailyValue: Equatable, Sendable {
-  /// Steps: count. Exercise: minutes. Active energy: kilocalories. Walking + running distance: kilometres. Resting energy: kilocalories. Flights climbed: count. Stand minutes: minutes. Time in daylight: minutes (the day's sum). Walking speed: km/h (the day's average). Walking step length: cm (the day's average). Walking asymmetry and double support time: 0–1 fractions (the day's average). Resting heart rate: beats per minute. Walking heart rate average: beats per minute. Heart rate: beats per minute (the day's average). Heart rate variability: milliseconds (the day's average). Cardio fitness (VO2 max): ml/(kg·min) (the day's average). Respiratory rate: breaths per minute (the day's average). Breathing disturbances: HealthKit's count, an estimated rate per hour of sleep (the night's sample, on its wake day). Blood glucose: mg/dL (the day's average). Blood oxygen: a 0–1 fraction (the day's average; the note writes only the minimum and maximum, ×100). Weight: kg. Wrist temperature: °C. Sleep: asleep hours.
+  /// Steps: count. Exercise: minutes. Active energy: kilocalories. Walking + running distance: kilometres. Resting
+  /// energy: kilocalories. Flights climbed: count. Stand minutes: minutes. Time in daylight: minutes (the day's sum).
+  /// Walking speed: km/h (the day's average). Walking step length: cm (the day's average). Walking asymmetry and double
+  /// support time: 0–1 fractions (the day's average). Resting heart rate: beats per minute. Walking heart rate average:
+  /// beats per minute. Heart rate: beats per minute (the day's average). Heart rate variability: milliseconds (the
+  /// day's average). Cardio fitness (VO2 max): ml/(kg·min) (the day's average). Respiratory rate: breaths per minute
+  /// (the day's average). Breathing disturbances: HealthKit's count, an estimated rate per hour of sleep (the night's
+  /// sample, on its wake day). Blood glucose: mg/dL (the day's average). Blood oxygen: a 0–1 fraction (the day's
+  /// average; the note writes only the minimum and maximum, ×100). Weight: kg. Body fat percentage: a 0–1 fraction (the
+  /// note scales it to percent). Lean body mass: kg. Body mass index: HealthKit's count (kg/m²). Each the latest sample
+  /// of its start day, like weight. Wrist temperature: °C. Sleep: asleep hours.
   public var value: Double
   public var deepHours: Double?
   public var remHours: Double?
