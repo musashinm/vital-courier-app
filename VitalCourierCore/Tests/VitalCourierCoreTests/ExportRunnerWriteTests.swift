@@ -702,7 +702,8 @@ import Testing
     await health.setStatistic(9.196, for: .cyclingDistance, day: day("2026-09-01"))
     // Not the raw sample's 1474.6: the note has to show the statistic.
     await health.setStatistic(1524.6, for: .swimmingDistance, day: day("2026-08-31"))
-    await health.setStatistic(31.8, for: .heartRateRecovery, day: day("2026-08-31"))
+    // Not the raw readings' 31.8 average: the note has to show the statistic.
+    await health.setStatistic(34.8, for: .heartRateRecovery, day: day("2026-08-31"))
     let destination = FakeDestination()
     let formats = FormatSettings()
     formats.selected = [.json, .csv, .markdown]
@@ -734,7 +735,7 @@ import Testing
     #expect(recoveryCSV?.contains(",0.66,count/s,") == true)
     let augustLast = destination.text(at: root + "daily/2026-08-31.md")
     #expect(augustLast?.contains("vc_cycling_km: 9.10\nvc_swimming_m: 1525\n") == true)
-    #expect(augustLast?.contains("vc_hr_recovery_bpm: 32\n") == true)
+    #expect(augustLast?.contains("vc_hr_recovery_bpm: 35\n") == true)
     let septemberFirst = destination.text(at: root + "daily/2026-09-01.md")
     #expect(septemberFirst?.contains("vc_cycling_km: 9.20\n") == true)
     #expect(septemberFirst?.contains("vc_swimming_m") == false)
@@ -748,7 +749,7 @@ import Testing
     let augustAfter = destination.text(at: root + "daily/2026-08-31.md")
     #expect(augustAfter?.contains("vc_cycling_km") == false)
     #expect(augustAfter?.contains("vc_swimming_m: 1525\n") == true)
-    #expect(augustAfter?.contains("vc_hr_recovery_bpm: 32\n") == true)
+    #expect(augustAfter?.contains("vc_hr_recovery_bpm: 35\n") == true)
     let septemberAfter = try #require(destination.text(at: root + "daily/2026-09-01.md"))
     #expect(!septemberAfter.contains("vc_cycling_km"))
   }
