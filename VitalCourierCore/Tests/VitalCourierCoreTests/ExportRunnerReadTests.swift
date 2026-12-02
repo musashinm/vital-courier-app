@@ -683,6 +683,72 @@ import Testing
     #expect(try store.dailyValues(day: day("2026-09-27")) == [.walkingRunningDistance: DailyValue(value: 6.4249)])
   }
 
+  @Test func aCyclingDayStoresTheStatisticSumInKilometres() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await health.queue(
+      HealthChanges(added: [
+        makeSample(
+          type: .cyclingDistance, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:01:00Z", value: .quantity(18296))
+      ]), for: .cyclingDistance)
+    await health.setStatistic(18.296, for: .cyclingDistance, day: day("2026-09-27"))
+
+    _ = await makeRunner(store: store, health: health).run(trigger: .observerWake, options: .forTrigger(.observerWake))
+    {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27")) == [.cyclingDistance: DailyValue(value: 18.296)])
+  }
+
+  @Test func aSwimmingDayStoresTheStatisticSumInMetres() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await health.queue(
+      HealthChanges(added: [
+        makeSample(
+          type: .swimmingDistance, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:01:00Z", value: .quantity(1474.6))
+      ]), for: .swimmingDistance)
+    await health.setStatistic(1524.6, for: .swimmingDistance, day: day("2026-09-27"))
+
+    _ = await makeRunner(store: store, health: health).run(trigger: .observerWake, options: .forTrigger(.observerWake))
+    {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27")) == [.swimmingDistance: DailyValue(value: 1524.6)])
+  }
+
+  @Test func aHeartRateRecoveryDayStoresTheStatisticAverage() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await health.queue(
+      HealthChanges(added: [
+        makeSample(
+          type: .heartRateRecovery, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:01:00Z", value: .quantity(0.5))
+      ]), for: .heartRateRecovery)
+    await health.setStatistic(30.6, for: .heartRateRecovery, day: day("2026-09-27"))
+
+    _ = await makeRunner(store: store, health: health).run(trigger: .observerWake, options: .forTrigger(.observerWake))
+    {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27")) == [.heartRateRecovery: DailyValue(value: 30.6)])
+  }
+
+  @Test func deletingTheDaysOnlyRideClearsItsValue() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let sample = makeSample(
+      type: .cyclingDistance, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:01:00Z", value: .quantity(18296))
+    await health.queue(HealthChanges(added: [sample]), for: .cyclingDistance)
+    await health.setStatistic(18.296, for: .cyclingDistance, day: day("2026-09-27"))
+    let runner = makeRunner(store: store, health: health)
+
+    _ = await runner.run(trigger: .observerWake, options: .forTrigger(.observerWake)) {}
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.cyclingDistance] == DailyValue(value: 18.296))
+
+    await health.queue(HealthChanges(deletedUUIDs: [sample.uuid]), for: .cyclingDistance)
+    await health.setStatistic(nil, for: .cyclingDistance, day: day("2026-09-27"))
+    _ = await runner.run(trigger: .observerWake, options: .forTrigger(.observerWake)) {}
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.cyclingDistance] == nil)
+  }
+
   @Test func aRestingEnergyDayStoresTheStatisticSumInKilocalories() async throws {
     let store = try LocalStore.inMemory()
     let health = FakeHealthSource()

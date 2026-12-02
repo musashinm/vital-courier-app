@@ -62,6 +62,27 @@ import VitalCourierCore
     #expect(distance.minimum == nil)
     #expect(distance.maximum == nil)
 
+    let cycling = HealthKitSource.chosenQuantities(
+      for: HealthType.cyclingDistance.statisticsAggregation!, sum: sum, average: average, minimum: minimum,
+      maximum: maximum)
+    #expect(cycling.value == sum)
+    #expect(cycling.minimum == nil)
+    #expect(cycling.maximum == nil)
+
+    let swimming = HealthKitSource.chosenQuantities(
+      for: HealthType.swimmingDistance.statisticsAggregation!, sum: sum, average: average, minimum: minimum,
+      maximum: maximum)
+    #expect(swimming.value == sum)
+    #expect(swimming.minimum == nil)
+    #expect(swimming.maximum == nil)
+
+    let heartRateRecovery = HealthKitSource.chosenQuantities(
+      for: HealthType.heartRateRecovery.statisticsAggregation!, sum: sum, average: average, minimum: minimum,
+      maximum: maximum)
+    #expect(heartRateRecovery.value == average)
+    #expect(heartRateRecovery.minimum == nil)
+    #expect(heartRateRecovery.maximum == nil)
+
     let restingEnergy = HealthKitSource.chosenQuantities(
       for: HealthType.restingEnergy.statisticsAggregation!, sum: sum, average: average, minimum: minimum,
       maximum: maximum)

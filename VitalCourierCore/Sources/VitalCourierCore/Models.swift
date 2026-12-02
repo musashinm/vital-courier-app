@@ -5,6 +5,8 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   case exerciseMinutes
   case activeEnergy
   case walkingRunningDistance
+  case cyclingDistance
+  case swimmingDistance
   case restingEnergy
   case flightsClimbed
   case standMinutes
@@ -17,6 +19,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   case walkingHeartRateAverage
   case heartRate
   case heartRateVariability
+  case heartRateRecovery
   case cardioFitness
   case respiratoryRate
   case breathingDisturbances
@@ -33,10 +36,13 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
 
   /// The types every install exports.
   public static let baseTypes: [HealthType] = [
-    .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed, .standMinutes,
-    .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate,
-    .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness, .respiratoryRate,
-    .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage, .leanBodyMass,
+    .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
+    .restingEnergy,
+    .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry,
+    .doubleSupportTime, .restingHeartRate,
+    .walkingHeartRateAverage, .heartRate, .heartRateVariability, .heartRateRecovery, .cardioFitness,
+    .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage,
+    .leanBodyMass,
     .bodyMassIndex, .wristTemperature,
   ]
   /// Exported only while Cycle tracking is on (Cycle Tracking Spec).
@@ -62,6 +68,8 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .exerciseMinutes: "exercise-minutes"
     case .activeEnergy: "active-energy"
     case .walkingRunningDistance: "walking-running-distance"
+    case .cyclingDistance: "cycling-distance"
+    case .swimmingDistance: "swimming-distance"
     case .restingEnergy: "resting-energy"
     case .flightsClimbed: "flights-climbed"
     case .standMinutes: "stand-minutes"
@@ -74,6 +82,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .walkingHeartRateAverage: "walking-heart-rate-average"
     case .heartRate: "heart-rate"
     case .heartRateVariability: "heart-rate-variability"
+    case .heartRateRecovery: "heart-rate-recovery"
     case .cardioFitness: "cardio-fitness"
     case .respiratoryRate: "respiratory-rate"
     case .breathingDisturbances: "breathing-disturbances"
@@ -96,11 +105,11 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .steps, .flightsClimbed, .breathingDisturbances, .bodyMassIndex: "count"
     case .exerciseMinutes, .standMinutes, .timeInDaylight, .heartRateVariability: "s"
     case .activeEnergy, .restingEnergy: "J"
-    case .walkingRunningDistance, .walkingStepLength: "m"
+    case .walkingRunningDistance, .cyclingDistance, .swimmingDistance, .walkingStepLength: "m"
     case .walkingSpeed: "m/s"
     case .cardioFitness: "ml/(kg*min)"
     case .wristTemperature: "degC"
-    case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .respiratoryRate: "count/s"
+    case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateRecovery, .respiratoryRate: "count/s"
     case .bloodGlucose: "g/L"
     case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime, .bodyFatPercentage: "%"
     case .sleep, .menstrualFlow, .spotting: "category"
@@ -111,11 +120,11 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   /// How the daily value is built from HealthKit's statistics query; nil for types that don't use it. One exhaustive switch, so a new type has to be classified to compile (Exercise Minutes Spec, Statistics query).
   public var statisticsAggregation: StatisticsAggregation? {
     switch self {
-    case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
-      .standMinutes, .timeInDaylight:
+    case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
+      .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight:
       .sum
     case .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate,
-      .walkingHeartRateAverage, .cardioFitness:
+      .walkingHeartRateAverage, .heartRateRecovery, .cardioFitness:
       .average
     case .heartRate, .heartRateVariability, .respiratoryRate, .bloodGlucose, .bloodOxygen: .averageMinMax
     case .sleep, .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature,

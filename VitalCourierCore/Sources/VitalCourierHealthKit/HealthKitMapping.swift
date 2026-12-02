@@ -17,6 +17,8 @@ public enum HealthKitMapping {
     case .exerciseMinutes: HKQuantityType(.appleExerciseTime)
     case .activeEnergy: HKQuantityType(.activeEnergyBurned)
     case .walkingRunningDistance: HKQuantityType(.distanceWalkingRunning)
+    case .cyclingDistance: HKQuantityType(.distanceCycling)
+    case .swimmingDistance: HKQuantityType(.distanceSwimming)
     case .restingEnergy: HKQuantityType(.basalEnergyBurned)
     case .flightsClimbed: HKQuantityType(.flightsClimbed)
     case .standMinutes: HKQuantityType(.appleStandTime)
@@ -29,6 +31,7 @@ public enum HealthKitMapping {
     case .walkingHeartRateAverage: HKQuantityType(.walkingHeartRateAverage)
     case .heartRate: HKQuantityType(.heartRate)
     case .heartRateVariability: HKQuantityType(.heartRateVariabilitySDNN)
+    case .heartRateRecovery: HKQuantityType(.heartRateRecoveryOneMinute)
     case .cardioFitness: HKQuantityType(.vo2Max)
     case .respiratoryRate: HKQuantityType(.respiratoryRate)
     case .breathingDisturbances: HKQuantityType(.appleSleepingBreathingDisturbances)
@@ -61,12 +64,13 @@ public enum HealthKitMapping {
     case .steps, .flightsClimbed, .breathingDisturbances, .bodyMassIndex: .count()
     case .exerciseMinutes, .standMinutes, .timeInDaylight, .heartRateVariability: .second()
     case .activeEnergy, .restingEnergy: .joule()
-    case .walkingRunningDistance, .walkingStepLength: .meter()
+    case .walkingRunningDistance, .cyclingDistance, .swimmingDistance, .walkingStepLength: .meter()
     case .walkingSpeed: .meter().unitDivided(by: .second())
     case .cardioFitness:
       .literUnit(with: .milli).unitDivided(by: .gramUnit(with: .kilo).unitMultiplied(by: .minute()))
     case .wristTemperature: .degreeCelsius()
-    case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .respiratoryRate: .count().unitDivided(by: .second())
+    case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateRecovery, .respiratoryRate:
+      .count().unitDivided(by: .second())
     case .bloodGlucose: .gram().unitDivided(by: .liter())
     case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime, .bodyFatPercentage: .percent()
     case .weight, .leanBodyMass: .gramUnit(with: .kilo)
@@ -74,19 +78,22 @@ public enum HealthKitMapping {
     }
   }
 
-  /// Daily values (spec, Daily values): steps as a count, exercise in minutes, active energy in kilocalories (sum), walking and running distance in kilometres (sum), resting energy in kilocalories (sum), flights climbed as a count (sum), stand time in minutes (sum), time in daylight in minutes (sum), walking speed in kilometres per hour (average), walking step length in centimetres (average), walking asymmetry and double support time as 0–1 fractions (average; the note scales them to percent), cardio fitness (VO2 max) in ml/(kg·min) (average), heart rate variability (SDNN) in milliseconds (average, minimum and maximum), resting heart rate and walking heart rate average in beats per minute, heart rate in beats per minute (average, minimum and maximum), respiratory rate in breaths per minute (average, minimum and maximum), blood glucose in mg/dL (average, minimum and maximum), blood oxygen as a 0–1 fraction (average, minimum and maximum; the note scales it to percent).
+  // Daily values (spec, Daily values): steps as a count, exercise in minutes, active energy in kilocalories (sum), walking and running distance in kilometres (sum), cycling distance in kilometres (sum), swimming distance in metres (sum), resting energy in kilocalories (sum), flights climbed as a count (sum), stand time in minutes (sum), time in daylight in minutes (sum), walking speed in kilometres per hour (average), walking step length in centimetres (average), walking asymmetry and double support time as 0–1 fractions (average; the note scales them to percent), cardio fitness (VO2 max) in ml/(kg·min) (average), heart rate variability (SDNN) in milliseconds (average, minimum and maximum), heart rate recovery in beats per minute (average), resting heart rate and walking heart rate average in beats per minute, heart rate in beats per minute (average, minimum and maximum), respiratory rate in breaths per minute (average, minimum and maximum), blood glucose in mg/dL (average, minimum and maximum), blood oxygen as a 0–1 fraction (average, minimum and maximum; the note scales it to percent).
+  // swiftlint:disable:next cyclomatic_complexity - one case per statistic unit
   public static func statisticUnit(for type: HealthType) -> HKUnit? {
     switch type {
     case .steps, .flightsClimbed: .count()
     case .exerciseMinutes, .standMinutes, .timeInDaylight: .minute()
     case .activeEnergy, .restingEnergy: .kilocalorie()
-    case .walkingRunningDistance: .meterUnit(with: .kilo)
+    case .walkingRunningDistance, .cyclingDistance: .meterUnit(with: .kilo)
+    case .swimmingDistance: .meter()
     case .walkingSpeed: .meterUnit(with: .kilo).unitDivided(by: .hour())
     case .walkingStepLength: .meterUnit(with: .centi)
     case .cardioFitness:
       .literUnit(with: .milli).unitDivided(by: .gramUnit(with: .kilo).unitMultiplied(by: .minute()))
     case .heartRateVariability: .secondUnit(with: .milli)
-    case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .respiratoryRate: .count().unitDivided(by: .minute())
+    case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateRecovery, .respiratoryRate:
+      .count().unitDivided(by: .minute())
     case .bloodGlucose: .gramUnit(with: .milli).unitDivided(by: .literUnit(with: .deci))
     case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime: .percent()
     case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature, .breathingDisturbances, .sleep,
@@ -140,9 +147,10 @@ public enum HealthKitMapping {
     switch type {
     case .menstrualFlow: menstrualFlowValueName(rawValue: rawValue)
     case .spotting: categoryValueName(rawValue: rawValue, catalogType: .spotting)
-    case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
-      .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime,
-      .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability,
+    case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
+      .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
+      .walkingAsymmetry, .doubleSupportTime,
+      .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability, .heartRateRecovery,
       .cardioFitness, .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight,
       .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature:
       sleepValueName(rawValue: rawValue)

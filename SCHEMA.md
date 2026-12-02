@@ -49,7 +49,7 @@ Only the formats you turned on are written. Turning one off deletes nothing.
 - A JSON or CSV sample goes in the month of its `start`, in that sample's zone.
 - Weight, body fat percentage, lean body mass, body mass index, menstrual flow and spotting count on the day of the sample's `start`, in that sample's zone.
 - Sleep, wrist temperature and breathing disturbances belong to the wake day: for sleep, the day the last asleep sample of the night ends; for wrist temperature and breathing disturbances, the day their sample ends; all in that sample's zone.
-- Twenty types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, resting energy, flights climbed, stand minutes, time in daylight, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
+- Twenty-three types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, cycling distance, swimming distance, resting energy, flights climbed, stand minutes, time in daylight, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, heart rate recovery, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
 
 ### Types
 
@@ -61,6 +61,8 @@ One row per type. The `type` column is the JSON `type` field, `folder` is the fo
 | `exerciseMinutes` | `exercise-minutes` | `s` |
 | `activeEnergy` | `active-energy` | `J` |
 | `walkingRunningDistance` | `walking-running-distance` | `m` |
+| `cyclingDistance` | `cycling-distance` | `m` |
+| `swimmingDistance` | `swimming-distance` | `m` |
 | `restingEnergy` | `resting-energy` | `J` |
 | `flightsClimbed` | `flights-climbed` | `count` |
 | `standMinutes` | `stand-minutes` | `s` |
@@ -73,6 +75,7 @@ One row per type. The `type` column is the JSON `type` field, `folder` is the fo
 | `walkingHeartRateAverage` | `walking-heart-rate-average` | `count/s` |
 | `heartRate` | `heart-rate` | `count/s` |
 | `heartRateVariability` | `heart-rate-variability` | `s` |
+| `heartRateRecovery` | `heart-rate-recovery` | `count/s` |
 | `cardioFitness` | `cardio-fitness` | `ml/(kg*min)` |
 | `respiratoryRate` | `respiratory-rate` | `count/s` |
 | `breathingDisturbances` | `breathing-disturbances` | `count` (an estimated rate per hour of sleep, see section 3) |

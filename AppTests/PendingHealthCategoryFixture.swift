@@ -5,8 +5,8 @@ let pendingIdentifiersByCategory: [HealthCategory: [String]] = [
   .activity: [
     "appleMoveTime", "physicalEffort", "workoutEffortScore",
     "estimatedWorkoutEffortScore", "runningSpeed",
-    "runningPower", "distanceCycling", "cyclingSpeed", "cyclingPower", "cyclingCadence",
-    "cyclingFunctionalThresholdPower", "distanceSwimming", "swimmingStrokeCount", "underwaterDepth",
+    "runningPower", "cyclingSpeed", "cyclingPower", "cyclingCadence",
+    "cyclingFunctionalThresholdPower", "swimmingStrokeCount", "underwaterDepth",
     "distanceWheelchair", "pushCount", "distanceDownhillSnowSports", "distanceCrossCountrySkiing",
     "crossCountrySkiingSpeed", "distanceRowing", "rowingSpeed", "distancePaddleSports", "paddleSportsSpeed",
     "distanceSkatingSports", "appleStandHour", "workout",
@@ -25,7 +25,7 @@ let pendingIdentifiersByCategory: [HealthCategory: [String]] = [
     "environmentalAudioExposureEvent", "headphoneAudioExposureEvent", "audiogram",
   ],
   .heart: [
-    "heartRateVariabilityRMSSD", "heartRateRecoveryOneMinute", "atrialFibrillationBurden",
+    "heartRateVariabilityRMSSD", "atrialFibrillationBurden",
     "peripheralPerfusionIndex", "bloodPressureSystolic", "bloodPressureDiastolic", "highHeartRateEvent",
     "lowHeartRateEvent", "irregularHeartRhythmEvent", "hypertensionEvent", "lowCardioFitnessEvent",
     "electrocardiogram", "heartbeatSeries",
