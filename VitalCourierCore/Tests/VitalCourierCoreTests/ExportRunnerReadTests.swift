@@ -689,7 +689,7 @@ import Testing
     await health.queue(
       HealthChanges(added: [
         makeSample(
-          type: .cyclingDistance, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:01:00Z", value: .quantity(18296))
+          type: .cyclingDistance, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:01:00Z", value: .quantity(17000))
       ]), for: .cyclingDistance)
     await health.setStatistic(18.296, for: .cyclingDistance, day: day("2026-09-27"))
 
@@ -735,7 +735,7 @@ import Testing
     let store = try LocalStore.inMemory()
     let health = FakeHealthSource()
     let sample = makeSample(
-      type: .cyclingDistance, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:01:00Z", value: .quantity(18296))
+      type: .cyclingDistance, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:01:00Z", value: .quantity(17000))
     await health.queue(HealthChanges(added: [sample]), for: .cyclingDistance)
     await health.setStatistic(18.296, for: .cyclingDistance, day: day("2026-09-27"))
     let runner = makeRunner(store: store, health: health)

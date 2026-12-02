@@ -37,12 +37,10 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   /// The types every install exports.
   public static let baseTypes: [HealthType] = [
     .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
-    .restingEnergy,
-    .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry,
-    .doubleSupportTime, .restingHeartRate,
-    .walkingHeartRateAverage, .heartRate, .heartRateVariability, .heartRateRecovery, .cardioFitness,
-    .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage,
-    .leanBodyMass,
+    .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
+    .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
+    .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .breathingDisturbances, .bloodGlucose,
+    .bloodOxygen, .sleep, .weight, .bodyFatPercentage, .leanBodyMass,
     .bodyMassIndex, .wristTemperature,
   ]
   /// Exported only while Cycle tracking is on (Cycle Tracking Spec).

@@ -74,11 +74,11 @@ enum ObserverRegistration {
   static func backgroundDeliveryFrequency(for type: HealthType) -> HKUpdateFrequency {
     switch type {
     case .heartRate, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .restingEnergy: .hourly
-    case .steps, .exerciseMinutes, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed,
+    case .steps, .exerciseMinutes, .swimmingDistance, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed,
       .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage,
-      .swimmingDistance, .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate,
-      .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage, .leanBodyMass,
-      .bodyMassIndex, .wristTemperature, .menstrualFlow,
+      .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .breathingDisturbances,
+      .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex,
+      .wristTemperature, .menstrualFlow,
       .spotting:
       .immediate
     }
