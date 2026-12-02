@@ -8,6 +8,10 @@ public struct DailySummary: Equatable, Sendable {
   public var activeEnergyKcal: Double?
   /// Kilometres.
   public var walkingRunningDistanceKm: Double?
+  /// Kilometres: the day's sum.
+  public var cyclingDistanceKm: Double?
+  /// Metres: the day's sum.
+  public var swimmingDistanceMetres: Double?
   /// Kilocalories.
   public var restingEnergyKcal: Double?
   public var flightsClimbed: Double?
@@ -33,6 +37,8 @@ public struct DailySummary: Equatable, Sendable {
   public var heartRateVariabilityMs: Double?
   public var heartRateVariabilityMsMin: Double?
   public var heartRateVariabilityMsMax: Double?
+  /// Beats per minute: how far the heart rate drops in the minute after exercise, the day's average.
+  public var heartRateRecoveryBPM: Double?
   /// ml/(kg·min): the day's average.
   public var vo2Max: Double?
   /// Breaths per minute: the day's average, lowest and highest reading.
@@ -75,6 +81,8 @@ public struct DailySummary: Equatable, Sendable {
     exerciseMinutes = values[.exerciseMinutes]?.value
     activeEnergyKcal = values[.activeEnergy]?.value
     walkingRunningDistanceKm = values[.walkingRunningDistance]?.value
+    cyclingDistanceKm = values[.cyclingDistance]?.value
+    swimmingDistanceMetres = values[.swimmingDistance]?.value
     restingEnergyKcal = values[.restingEnergy]?.value
     flightsClimbed = values[.flightsClimbed]?.value
     standMinutes = values[.standMinutes]?.value
@@ -92,6 +100,7 @@ public struct DailySummary: Equatable, Sendable {
     heartRateVariabilityMs = values[.heartRateVariability]?.value
     heartRateVariabilityMsMin = values[.heartRateVariability]?.minimum
     heartRateVariabilityMsMax = values[.heartRateVariability]?.maximum
+    heartRateRecoveryBPM = values[.heartRateRecovery]?.value
     vo2Max = values[.cardioFitness]?.value
     respiratoryRate = values[.respiratoryRate]?.value
     respiratoryRateMin = values[.respiratoryRate]?.minimum
@@ -153,6 +162,8 @@ public enum MarkdownWriter {
     "vc_exercise_minutes",
     "vc_active_energy_kcal",
     "vc_distance_km",
+    "vc_cycling_km",
+    "vc_swimming_m",
     "vc_resting_energy_kcal",
     "vc_flights_climbed",
     "vc_stand_minutes",
@@ -169,6 +180,7 @@ public enum MarkdownWriter {
     "vc_hrv_ms",
     "vc_hrv_ms_min",
     "vc_hrv_ms_max",
+    "vc_hr_recovery_bpm",
     "vc_vo2_max",
     "vc_respiratory_rate",
     "vc_respiratory_rate_min",
@@ -205,7 +217,7 @@ public enum MarkdownWriter {
     if let kilocalories = summary.activeEnergyKcal {
       lines.append("vc_active_energy_kcal: \(noDecimals(kilocalories))")
     }
-    if let kilometres = summary.walkingRunningDistanceKm { lines.append("vc_distance_km: \(twoDecimals(kilometres))") }
+    appendDistanceLines(for: summary, to: &lines)
     if let kilocalories = summary.restingEnergyKcal {
       lines.append("vc_resting_energy_kcal: \(noDecimals(kilocalories))")
     }
@@ -224,6 +236,7 @@ public enum MarkdownWriter {
     if let milliseconds = summary.heartRateVariabilityMsMax {
       lines.append("vc_hrv_ms_max: \(noDecimals(milliseconds))")
     }
+    if let bpm = summary.heartRateRecoveryBPM { lines.append("vc_hr_recovery_bpm: \(noDecimals(bpm))") }
     if let vo2Max = summary.vo2Max { lines.append("vc_vo2_max: \(oneDecimal(vo2Max))") }
     appendRespiratoryLines(for: summary, to: &lines)
     // Whole numbers, rounded: mg/dL is read without decimals.
@@ -245,6 +258,13 @@ public enum MarkdownWriter {
     lines.append("vc_schema: \(ExportSchema.version)")
     lines.append("---")
     return Data((lines.joined(separator: "\n") + "\n").utf8)
+  }
+
+  /// Walking + running, cycling and swimming distance, right after active energy. Kept out of `note(for:)` so its body stays within SwiftLint's length limit (Cycling, Swimming and Heart Rate Recovery Spec, Code touch points).
+  private static func appendDistanceLines(for summary: DailySummary, to lines: inout [String]) {
+    if let kilometres = summary.walkingRunningDistanceKm { lines.append("vc_distance_km: \(twoDecimals(kilometres))") }
+    if let kilometres = summary.cyclingDistanceKm { lines.append("vc_cycling_km: \(twoDecimals(kilometres))") }
+    if let metres = summary.swimmingDistanceMetres { lines.append("vc_swimming_m: \(noDecimals(metres))") }
   }
 
   /// Step length, walking asymmetry and double support time, right after walking speed. Kept out of `note(for:)` so its body stays within SwiftLint's length limit (Walking Step Length, Asymmetry and Double Support Spec, Code touch points).

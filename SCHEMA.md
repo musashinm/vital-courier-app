@@ -105,6 +105,8 @@ Keys, in file order:
 | `vc_exercise_minutes` | minutes | integer, truncated toward zero |
 | `vc_active_energy_kcal` | kcal | whole number, rounded |
 | `vc_distance_km` | km, walking + running | two decimals |
+| `vc_cycling_km` | km, cycling | two decimals |
+| `vc_swimming_m` | metres, swimming | whole number, rounded |
 | `vc_resting_energy_kcal` | kcal | whole number, rounded |
 | `vc_flights_climbed` | flights | integer, truncated toward zero |
 | `vc_stand_minutes` | minutes | integer, truncated toward zero |
@@ -121,6 +123,7 @@ Keys, in file order:
 | `vc_hrv_ms` | ms, SDNN | whole number, rounded |
 | `vc_hrv_ms_min` | ms, SDNN | whole number, rounded |
 | `vc_hrv_ms_max` | ms, SDNN | whole number, rounded |
+| `vc_hr_recovery_bpm` | bpm, the drop in heart rate one minute after exercise | whole number, rounded |
 | `vc_vo2_max` | ml/(kg·min), cardio fitness | one decimal |
 | `vc_respiratory_rate` | breaths/min | one decimal |
 | `vc_respiratory_rate_min` | breaths/min | one decimal |
@@ -151,9 +154,11 @@ Each minimum and maximum is written on its own. A missing minimum or maximum nev
 
 `vc_bmi` is a BMI sample stored in Health, written by a scale, another app or entered by hand. The app never computes BMI from weight and height, so a day with weight but no stored BMI sample has no `vc_bmi`.
 
+`vc_hr_recovery_bpm` is a drop in beats per minute, not a heart rate: how much the heart rate fell in the first minute after exercise. With more than one reading in a day, it is their average.
+
 ### How each daily value is built
 
-- Steps, exercise minutes, active energy, walking + running distance, resting energy, flights climbed, stand minutes and time in daylight are the day's sum. Resting and walking heart rate, walking speed, walking step length, walking asymmetry, double support time and cardio fitness are the day's average. Heart rate, heart rate variability, respiratory rate and blood glucose are the average plus the minimum and maximum. Blood oxygen is the minimum and maximum only.
+- Steps, exercise minutes, active energy, walking + running distance, cycling distance, swimming distance, resting energy, flights climbed, stand minutes and time in daylight are the day's sum. Resting and walking heart rate, walking speed, walking step length, walking asymmetry, double support time, heart rate recovery and cardio fitness are the day's average. Heart rate, heart rate variability, respiratory rate and blood glucose are the average plus the minimum and maximum. Blood oxygen is the minimum and maximum only.
 - Weight, body fat percentage, lean body mass and body mass index are each the sample on that start day with the latest `end`.
 - Wrist temperature is the sample whose wake day it is (the day its `end` falls on, in that sample's zone) with the latest `end`.
 - Breathing disturbances is the sample whose wake day it is (the day its `end` falls on, in that sample's zone) with the latest `end`, like wrist temperature.
@@ -215,6 +220,7 @@ The JSON and CSV keep HealthKit's SI units. The note converts some of them.
 - Active energy: joules (`J`) in JSON and CSV, kilocalories in the note (a whole number).
 - Resting energy: joules (`J`) in JSON and CSV, kilocalories in the note (a whole number).
 - Walking + running distance: metres (`m`) in JSON and CSV, kilometres in the note (two decimals).
+- Cycling distance: metres (`m`) in JSON and CSV, kilometres in the note (two decimals).
 - Walking speed: metres per second (`m/s`) in JSON and CSV, km/h in the note (one decimal; multiply by 3.6).
 - Walking step length: metres (`m`) in JSON and CSV, centimetres in the note (a whole number; multiply by 100).
 - Walking asymmetry and double support time: a 0 to 1 fraction in JSON and CSV, percent in the note (one decimal; 0.284 in the JSON is 28.4 in the note).
@@ -222,7 +228,7 @@ The JSON and CSV keep HealthKit's SI units. The note converts some of them.
 - Stand minutes: seconds (`s`) in JSON and CSV, minutes in the note.
 - Time in daylight: seconds (`s`) in JSON and CSV, minutes in the note.
 - Heart rate variability: seconds (`s`) in JSON and CSV, milliseconds in the note (a whole number).
-- Resting heart rate, walking heart rate average, heart rate and respiratory rate: `count/s` in JSON and CSV, per minute in the note (multiply by 60).
+- Resting heart rate, walking heart rate average, heart rate, heart rate recovery and respiratory rate: `count/s` in JSON and CSV, per minute in the note (multiply by 60).
 - Blood glucose: `g/L` in JSON and CSV, mg/dL in the note (multiply by 100).
 - Blood oxygen: a 0 to 1 fraction in JSON and CSV, percent in the note (0.97 in the JSON is 97 in the note).
 

@@ -15,6 +15,8 @@ import Testing
     summary.exerciseMinutes = 34.9
     summary.activeEnergyKcal = 511.6
     summary.walkingRunningDistanceKm = 6.4249
+    summary.cyclingDistanceKm = 18.296
+    summary.swimmingDistanceMetres = 1474.6
     summary.restingEnergyKcal = 1687.6
     summary.flightsClimbed = 7.9
     summary.standMinutes = 143.9
@@ -31,6 +33,7 @@ import Testing
     summary.heartRateVariabilityMs = 42.4
     summary.heartRateVariabilityMsMin = 21
     summary.heartRateVariabilityMsMax = 67.6
+    summary.heartRateRecoveryBPM = 30.6
     summary.vo2Max = 38.66
     summary.respiratoryRate = 14.46
     summary.respiratoryRateMin = 12.1
@@ -59,6 +62,8 @@ import Testing
         vc_exercise_minutes: 34
         vc_active_energy_kcal: 512
         vc_distance_km: 6.42
+        vc_cycling_km: 18.30
+        vc_swimming_m: 1475
         vc_resting_energy_kcal: 1688
         vc_flights_climbed: 7
         vc_stand_minutes: 143
@@ -75,6 +80,7 @@ import Testing
         vc_hrv_ms: 42
         vc_hrv_ms_min: 21
         vc_hrv_ms_max: 68
+        vc_hr_recovery_bpm: 31
         vc_vo2_max: 38.7
         vc_respiratory_rate: 14.5
         vc_respiratory_rate_min: 12.1
@@ -275,6 +281,40 @@ import Testing
     #expect(!note.contains("vc_body_fat_pct"))
     #expect(!note.contains("vc_lean_body_mass_kg"))
     #expect(!note.contains("vc_bmi"))
+  }
+
+  @Test func writesCyclingSwimmingAndHeartRateRecoveryRounded() {
+    let summary = DailySummary(
+      day: day("2026-09-27"),
+      values: [
+        .walkingRunningDistance: DailyValue(value: 5.42),
+        .cyclingDistance: DailyValue(value: 18.296),
+        .swimmingDistance: DailyValue(value: 1474.6),
+        .restingEnergy: DailyValue(value: 1712),
+        .heartRateVariability: DailyValue(value: 42, minimum: 21, maximum: 88),
+        .heartRateRecovery: DailyValue(value: 30.6),
+        .cardioFitness: DailyValue(value: 38.7),
+      ])
+    let note = text(summary)
+    #expect(
+      note.contains("vc_distance_km: 5.42\nvc_cycling_km: 18.30\nvc_swimming_m: 1475\nvc_resting_energy_kcal: 1712\n"))
+    #expect(note.contains("vc_hrv_ms_max: 88\nvc_hr_recovery_bpm: 31\nvc_vo2_max: 38.7\n"))
+  }
+
+  @Test func writesASwimWithoutAWalkOrARide() {
+    // Each distance is independent: a day may have a swim and nothing else.
+    let note = text(DailySummary(day: day("2026-09-27"), values: [.swimmingDistance: DailyValue(value: 1500)]))
+    #expect(note.contains("vc_swimming_m: 1500\n"))
+    #expect(!note.contains("vc_distance_km"))
+    #expect(!note.contains("vc_cycling_km"))
+  }
+
+  @Test func leavesOutCyclingSwimmingAndHeartRateRecoveryWhenThereAreNone() {
+    let summary = DailySummary(day: day("2026-09-27"), values: [.steps: DailyValue(value: 100)])
+    let note = text(summary)
+    #expect(!note.contains("vc_cycling_km"))
+    #expect(!note.contains("vc_swimming_m"))
+    #expect(!note.contains("vc_hr_recovery_bpm"))
   }
 
   @Test func writesBodyFatWithoutWeight() {
