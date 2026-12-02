@@ -752,6 +752,11 @@ import Testing
     #expect(augustAfter?.contains("vc_hr_recovery_bpm: 35\n") == true)
     let septemberAfter = try #require(destination.text(at: root + "daily/2026-09-01.md"))
     #expect(!septemberAfter.contains("vc_cycling_km"))
+    let rideJSONAfter = try #require(destination.text(at: root + "json/cycling-distance/2026-08.json"))
+    #expect(rideJSONAfter.contains("\"samples\":[]"))
+    #expect(!rideJSONAfter.contains(rideID))
+    let rideCSVAfter = try #require(destination.text(at: root + "csv/cycling-distance/2026-08.csv"))
+    #expect(rideCSVAfter == "uuid,start,end,value,unit,source,device,metadata\n")
   }
 
   @Test func aBreathingDisturbancesNightStartingInAnotherZonesAugustStaysInAugustFilesNotTheExportZonesSeptember()
