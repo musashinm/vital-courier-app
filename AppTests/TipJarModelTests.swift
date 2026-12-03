@@ -272,14 +272,13 @@ import VitalCourierCore
 
   @Test func restoreFindsAnEarlierTipAndThanks() async throws {
     let session = try makeSession()
-    let settings = AppEnvironment.shared.settings
-    settings.hasTipped = false
+    // The app host's own listener saves the flag in the shared settings, so only Restore can set this one.
+    let settings = AppSettings(storage: InMemoryStorage())
     defer {
       session.clearTransactions()
-      settings.hasTipped = false
+      AppEnvironment.shared.settings.hasTipped = false
     }
     try await buyAndFinishTip(.smallThanks, in: session)
-    settings.hasTipped = false
     let model = TipJarModel(settings: settings, syncWithAppStore: {})
     await model.loadIfNeeded()
 
@@ -291,12 +290,8 @@ import VitalCourierCore
 
   @Test func restoreWithNoTipSaysNothingFound() async throws {
     let session = try makeSession()
-    let settings = AppEnvironment.shared.settings
-    settings.hasTipped = false
-    defer {
-      session.clearTransactions()
-      settings.hasTipped = false
-    }
+    let settings = AppSettings(storage: InMemoryStorage())
+    defer { session.clearTransactions() }
     let model = TipJarModel(settings: settings, syncWithAppStore: {})
     await model.loadIfNeeded()
 
@@ -309,12 +304,8 @@ import VitalCourierCore
 
   @Test func aCancelledSignInRestoresQuietly() async throws {
     let session = try makeSession()
-    let settings = AppEnvironment.shared.settings
-    settings.hasTipped = false
-    defer {
-      session.clearTransactions()
-      settings.hasTipped = false
-    }
+    let settings = AppSettings(storage: InMemoryStorage())
+    defer { session.clearTransactions() }
     let model = TipJarModel(settings: settings, syncWithAppStore: { throw StoreKitError.userCancelled })
     await model.loadIfNeeded()
 
@@ -326,12 +317,8 @@ import VitalCourierCore
 
   @Test func aFailedSyncWithNoTipSaysFailed() async throws {
     let session = try makeSession()
-    let settings = AppEnvironment.shared.settings
-    settings.hasTipped = false
-    defer {
-      session.clearTransactions()
-      settings.hasTipped = false
-    }
+    let settings = AppSettings(storage: InMemoryStorage())
+    defer { session.clearTransactions() }
     let model = TipJarModel(
       settings: settings,
       syncWithAppStore: { throw StoreKitError.networkError(URLError(.notConnectedToInternet)) })
@@ -345,14 +332,13 @@ import VitalCourierCore
 
   @Test func aFailedSyncStillFindsATipInHistory() async throws {
     let session = try makeSession()
-    let settings = AppEnvironment.shared.settings
-    settings.hasTipped = false
+    // The app host's own listener saves the flag in the shared settings, so only Restore can set this one.
+    let settings = AppSettings(storage: InMemoryStorage())
     defer {
       session.clearTransactions()
-      settings.hasTipped = false
+      AppEnvironment.shared.settings.hasTipped = false
     }
     try await buyAndFinishTip(.keepGoing, in: session)
-    settings.hasTipped = false
     let model = TipJarModel(
       settings: settings,
       syncWithAppStore: { throw StoreKitError.networkError(URLError(.notConnectedToInternet)) })
@@ -361,6 +347,7 @@ import VitalCourierCore
     await model.restore()
 
     #expect(model.state.phase == .thanked)
+    #expect(settings.hasTipped)
   }
 
   /// A transaction whose finish() waits for the test, so the test can look at the model while finishing is stuck.
