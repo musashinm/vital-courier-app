@@ -222,13 +222,15 @@ import VitalCourierCore
     let transaction = try await session.buyProduct(identifier: tier.productID)
     await transaction.finish()
     let deadline = ContinuousClock.now + .seconds(10)
+    var isInHistory = false
+    var stillUnfinished = true
     // Under load StoreKitTest can return from the purchase before any sequence lists it, so "not unfinished" alone can be true too early.
     while ContinuousClock.now < deadline {
-      var isInHistory = false
+      isInHistory = false
+      stillUnfinished = false
       for await result in Transaction.all where result.unsafePayloadValue.id == transaction.id {
         isInHistory = true
       }
-      var stillUnfinished = false
       for await result in Transaction.unfinished where result.unsafePayloadValue.id == transaction.id {
         stillUnfinished = true
       }
@@ -236,7 +238,8 @@ import VitalCourierCore
       await transaction.finish()
       try await Task.sleep(for: .milliseconds(100))
     }
-    Issue.record("StoreKitTest never finished the tip")
+    try #require(isInHistory, "StoreKitTest never listed the tip in the purchase history")
+    try #require(!stillUnfinished, "StoreKitTest never finished the tip")
   }
 
   @Test func theLaunchListenerRecordsAFinishedTipFromBeforeAReinstall() async throws {
