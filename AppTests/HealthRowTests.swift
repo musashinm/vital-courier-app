@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 import VitalCourierCore
 
 @testable import VitalCourier
@@ -111,6 +112,30 @@ import VitalCourierCore
     #expect(HealthType.timeInDaylight.symbolName == "sun.max.fill")
   }
 
+  @Test func cyclingAndSwimmingDistanceHaveTheirOwnHomeRowNamesAndSymbols() {
+    let brazilian = Locale(identifier: "pt_BR")
+    #expect(HealthType.cyclingDistance.displayName == String(localized: "Cycling distance"))
+    #expect(
+      String(localized: LocalizedStringResource("Cycling distance", locale: brazilian)) == "Distância de ciclismo")
+    #expect(HealthType.cyclingDistance.symbolName == "figure.outdoor.cycle")
+    #expect(HealthType.swimmingDistance.displayName == String(localized: "Swimming distance"))
+    #expect(
+      String(localized: LocalizedStringResource("Swimming distance", locale: brazilian)) == "Distância a nado")
+    #expect(HealthType.swimmingDistance.symbolName == "figure.pool.swim")
+    for type in [HealthType.cyclingDistance, .swimmingDistance] {
+      #expect(UIImage(systemName: type.symbolName) != nil)
+    }
+  }
+
+  @Test func heartRateRecoverySharesTheHeartSymbol() {
+    #expect(HealthType.heartRateRecovery.displayName == String(localized: "Cardio recovery"))
+    #expect(
+      String(localized: LocalizedStringResource("Cardio recovery", locale: Locale(identifier: "pt_BR")))
+        == "Recuperação cardiovascular")
+    #expect(HealthType.heartRateRecovery.symbolName == "heart.fill")
+    #expect(HealthType.heartRateRecovery.symbolName == HealthType.restingHeartRate.symbolName)
+  }
+
   @Test func breathingDisturbancesSharesTheLungsSymbol() {
     #expect(HealthType.breathingDisturbances.displayName == String(localized: "Breathing disturbances"))
     #expect(
@@ -146,7 +171,7 @@ import VitalCourierCore
       $0 != .walkingHeartRateAverage && $0 != .heartRate && $0 != .bloodOxygen && $0 != .walkingRunningDistance
         && $0 != .heartRateVariability && $0 != .restingEnergy && $0 != .cardioFitness && $0 != .walkingStepLength
         && $0 != .walkingAsymmetry && $0 != .doubleSupportTime && $0 != .breathingDisturbances
-        && $0 != .bodyFatPercentage && $0 != .leanBodyMass && $0 != .bodyMassIndex
+        && $0 != .bodyFatPercentage && $0 != .leanBodyMass && $0 != .bodyMassIndex && $0 != .heartRateRecovery
     }
     #expect(Set(typesWithTheirOwnSymbol.map(\.symbolName)).count == typesWithTheirOwnSymbol.count)
   }

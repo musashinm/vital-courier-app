@@ -229,10 +229,10 @@ public final class ExportRunner: Sendable {
 
   func dailyValue(for entry: DirtyEntry, zone: TimeZone, preferredSleepSource: String?) async throws -> DailyValue? {
     switch entry.type {
-    case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
-      .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime,
-      .restingHeartRate,
-      .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness, .respiratoryRate, .bloodGlucose,
+    case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
+      .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
+      .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
+      .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .bloodGlucose,
       .bloodOxygen:
       return try await health.dailyStatistic(for: entry.type, day: entry.day, timeZone: zone).map {
         DailyValue(value: $0.value, minimum: $0.minimum, maximum: $0.maximum)

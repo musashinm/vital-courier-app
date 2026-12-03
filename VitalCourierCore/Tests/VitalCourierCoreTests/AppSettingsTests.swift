@@ -119,7 +119,7 @@ import Testing
       ![
         HealthType.cardioFitness, .walkingSpeed, .wristTemperature, .walkingStepLength, .walkingAsymmetry,
         .doubleSupportTime, .timeInDaylight, .breathingDisturbances, .bodyFatPercentage, .leanBodyMass,
-        .bodyMassIndex,
+        .bodyMassIndex, .cyclingDistance, .swimmingDistance, .heartRateRecovery,
       ].contains($0)
     }
     #expect(HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout) == knownIn042)
@@ -148,7 +148,7 @@ import Testing
     let knownIn043 = enabled.filter {
       ![
         HealthType.walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .timeInDaylight, .breathingDisturbances,
-        .bodyFatPercentage, .leanBodyMass, .bodyMassIndex,
+        .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .cyclingDistance, .swimmingDistance, .heartRateRecovery,
       ].contains($0)
     }
     #expect(HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout) == knownIn043)
@@ -180,8 +180,10 @@ import Testing
       Set(observedAfter).subtracting(observedBefore) == [.walkingStepLength, .walkingAsymmetry, .doubleSupportTime])
     #expect(observedAfter.count == 22)
     let knownIn044 = enabled.filter {
-      ![HealthType.timeInDaylight, .breathingDisturbances, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex]
-        .contains($0)
+      ![
+        HealthType.timeInDaylight, .breathingDisturbances, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex,
+        .cyclingDistance, .swimmingDistance, .heartRateRecovery,
+      ].contains($0)
     }
     #expect(observedAfter == knownIn044)
   }
@@ -207,7 +209,13 @@ import Testing
     settings.recordHealthTypesAskedAbout([.timeInDaylight, .breathingDisturbances])
     let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
     #expect(observedAfter.count == 24)
-    let knownIn045 = enabled.filter { ![HealthType.bodyFatPercentage, .leanBodyMass, .bodyMassIndex].contains($0) }
+    let knownIn045 = enabled.filter {
+      ![
+        HealthType.bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .cyclingDistance, .swimmingDistance,
+        .heartRateRecovery,
+      ]
+      .contains($0)
+    }
     #expect(observedAfter == knownIn045)
   }
 
@@ -234,6 +242,35 @@ import Testing
     settings.recordHealthTypesAskedAbout([.bodyFatPercentage, .leanBodyMass, .bodyMassIndex])
     let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
     #expect(observedAfter.count == 27)
+    let knownIn046 = enabled.filter {
+      ![HealthType.cyclingDistance, .swimmingDistance, .heartRateRecovery].contains($0)
+    }
+    #expect(observedAfter == knownIn046)
+  }
+
+  @Test func aPersisted046AskedSetLeavesTheNewTypesUnobservedUntilRecorded() throws {
+    // A 0.4.6 install persisted 27 base types; the new three stay unobserved until the sheet is answered (Cycling, Swimming and Heart Rate Recovery Spec, Edge cases).
+    let storage = InMemoryStorage()
+    let settings = AppSettings(storage: storage)
+    storage.set(
+      try JSONEncoder().encode([
+        "steps", "exerciseMinutes", "activeEnergy", "walkingRunningDistance", "restingEnergy", "flightsClimbed",
+        "standMinutes", "timeInDaylight", "walkingSpeed", "walkingStepLength", "walkingAsymmetry",
+        "doubleSupportTime", "restingHeartRate", "walkingHeartRateAverage", "heartRate", "heartRateVariability",
+        "cardioFitness", "respiratoryRate", "breathingDisturbances", "bloodGlucose", "bloodOxygen", "sleep", "weight",
+        "bodyFatPercentage", "leanBodyMass", "bodyMassIndex", "wristTemperature",
+      ]), forKey: AppSettings.Key.healthTypesAskedAbout)
+    let enabled = HealthType.enabledTypes(cycleTrackingEnabled: false)
+
+    let observedBefore = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
+    #expect(!observedBefore.contains(.cyclingDistance))
+    #expect(!observedBefore.contains(.swimmingDistance))
+    #expect(!observedBefore.contains(.heartRateRecovery))
+    #expect(observedBefore.count == 27)
+
+    settings.recordHealthTypesAskedAbout([.cyclingDistance, .swimmingDistance, .heartRateRecovery])
+    let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
+    #expect(observedAfter.count == 30)
     #expect(observedAfter == enabled)
   }
 
@@ -293,6 +330,15 @@ import Testing
     #expect(!asked.contains(.bodyFatPercentage))
     #expect(!asked.contains(.leanBodyMass))
     #expect(!asked.contains(.bodyMassIndex))
+  }
+
+  @Test func theFixedPreSettingListNeverGainsCyclingSwimmingOrHeartRateRecovery() {
+    // Existing installs must see the Health sheet before these types are observed (Cycling, Swimming and Heart Rate
+    // Recovery Spec, Edge cases).
+    let asked = AppSettings.typesAskedAboutBeforeThisSetting
+    #expect(!asked.contains(.cyclingDistance))
+    #expect(!asked.contains(.swimmingDistance))
+    #expect(!asked.contains(.heartRateRecovery))
   }
 
   @Test func concurrentRecordingsOfDifferentTypesAllSurvive() async {

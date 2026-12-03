@@ -70,14 +70,15 @@ enum ObserverRegistration {
     running = (query, types)
   }
 
-  /// Heart rate, active energy and resting energy arrive every few minutes from the Watch, and distance from both devices; each wake rewrites the month file, so they wake the app at most hourly (Heart Rate Spec, Energy, Distance and HRV Spec and Resting Energy, Flights and Stand Spec, Background delivery).
+  /// Heart rate, active energy and resting energy arrive every few minutes from the Watch, and distance from both devices; each wake rewrites the month file, so they wake the app at most hourly (Heart Rate Spec, Energy, Distance and HRV Spec and Resting Energy, Flights and Stand Spec, Background delivery). A ride may write many cycling distance samples, so cycling is hourly too (Cycling, Swimming and Heart Rate Recovery Spec, Code touch points).
   static func backgroundDeliveryFrequency(for type: HealthType) -> HKUpdateFrequency {
     switch type {
-    case .heartRate, .activeEnergy, .walkingRunningDistance, .restingEnergy: .hourly
-    case .steps, .exerciseMinutes, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed,
+    case .heartRate, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .restingEnergy: .hourly
+    case .steps, .exerciseMinutes, .swimmingDistance, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed,
       .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage,
-      .heartRateVariability, .cardioFitness, .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen,
-      .sleep, .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature, .menstrualFlow,
+      .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .breathingDisturbances,
+      .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex,
+      .wristTemperature, .menstrualFlow,
       .spotting:
       .immediate
     }

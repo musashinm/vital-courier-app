@@ -15,7 +15,7 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.sampleType(for: .restingHeartRate) == HKQuantityType(.restingHeartRate))
     #expect(HealthKitMapping.sampleType(for: .sleep) == HKCategoryType(.sleepAnalysis))
     #expect(HealthKitMapping.sampleType(for: .weight) == HKQuantityType(.bodyMass))
-    #expect(HealthKitMapping.readTypes.count == 27)
+    #expect(HealthKitMapping.readTypes.count == 30)
   }
 
   @Test func samplesAreStoredInSIUnits() throws {
@@ -111,8 +111,8 @@ private func date(_ iso: String) -> Date {
   @Test func cycleTypesMapToTheirHealthKitTypes() {
     #expect(HealthKitMapping.sampleType(for: .menstrualFlow) == HKCategoryType(.menstrualFlow))
     #expect(HealthKitMapping.sampleType(for: .spotting) == HKCategoryType(.intermenstrualBleeding))
-    #expect(HealthKitMapping.readTypes.count == 27)
-    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 29)
+    #expect(HealthKitMapping.readTypes.count == 30)
+    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 32)
     #expect(HealthKitMapping.storedUnit(for: .menstrualFlow) == nil)
     #expect(HealthKitMapping.statisticUnit(for: .spotting) == nil)
   }
@@ -178,6 +178,27 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.storedUnit(for: .walkingRunningDistance) == .meter())
     #expect(HealthKitMapping.statisticUnit(for: .walkingRunningDistance) == .meterUnit(with: .kilo))
     #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.distanceWalkingRunning)))
+  }
+
+  @Test func cyclingDistanceMapsToItsHealthKitType() {
+    #expect(HealthKitMapping.sampleType(for: .cyclingDistance) == HKQuantityType(.distanceCycling))
+    #expect(HealthKitMapping.storedUnit(for: .cyclingDistance) == .meter())
+    #expect(HealthKitMapping.statisticUnit(for: .cyclingDistance) == .meterUnit(with: .kilo))
+    #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.distanceCycling)))
+  }
+
+  @Test func swimmingDistanceMapsToItsHealthKitType() {
+    #expect(HealthKitMapping.sampleType(for: .swimmingDistance) == HKQuantityType(.distanceSwimming))
+    #expect(HealthKitMapping.storedUnit(for: .swimmingDistance) == .meter())
+    #expect(HealthKitMapping.statisticUnit(for: .swimmingDistance) == .meter())
+    #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.distanceSwimming)))
+  }
+
+  @Test func heartRateRecoveryMapsToItsHealthKitType() {
+    #expect(HealthKitMapping.sampleType(for: .heartRateRecovery) == HKQuantityType(.heartRateRecoveryOneMinute))
+    #expect(HealthKitMapping.storedUnit(for: .heartRateRecovery) == .count().unitDivided(by: .second()))
+    #expect(HealthKitMapping.statisticUnit(for: .heartRateRecovery) == .count().unitDivided(by: .minute()))
+    #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.heartRateRecoveryOneMinute)))
   }
 
   @Test func restingEnergyMapsToItsHealthKitType() {
@@ -378,6 +399,25 @@ private func date(_ iso: String) -> Date {
     let oneMile = HKQuantity(unit: .mile(), doubleValue: 1)
     let metres = try HealthKitMapping.storedValue(oneMile, for: .walkingRunningDistance)
     #expect(abs(metres - 1609.344) < 0.001)
+  }
+
+  @Test func aYardSwimIsStoredInMetres() throws {
+    let poolSwim = HKQuantity(unit: .yard(), doubleValue: 1650)
+    let metres = try HealthKitMapping.storedValue(poolSwim, for: .swimmingDistance)
+    #expect(abs(metres - 1508.76) < 0.001)
+  }
+
+  @Test func aHeartRateRecoveryQuantityIsStoredPerSecond() throws {
+    let thirtyBeatsPerMinute = HKQuantity(unit: .count().unitDivided(by: .minute()), doubleValue: 30)
+    #expect(try HealthKitMapping.storedValue(thirtyBeatsPerMinute, for: .heartRateRecovery) == 0.5)
+  }
+
+  @Test func sportTypesInAnIncompatibleUnitAreErrorsNotCrashes() {
+    for type in [HealthType.cyclingDistance, .swimmingDistance, .heartRateRecovery] {
+      #expect(throws: HealthKitMappingError.self) {
+        try HealthKitMapping.storedValue(HKQuantity(unit: .count(), doubleValue: 1), for: type)
+      }
+    }
   }
 
   @Test func aMillisecondHRVQuantityIsStoredInSeconds() throws {

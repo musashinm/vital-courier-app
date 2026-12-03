@@ -1508,6 +1508,16 @@
         }
       }
     },
+    "Cardio recovery" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperação cardiovascular"
+          }
+        }
+      }
+    },
     "Check again" : {
       "shouldTranslate" : false
     },
@@ -1687,6 +1697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acompanhamento do ciclo"
+          }
+        }
+      }
+    },
+    "Cycling distance" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distância de ciclismo"
           }
         }
       }
@@ -2816,6 +2836,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apoie o projeto"
+          }
+        }
+      }
+    },
+    "Swimming distance" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distância a nado"
           }
         }
       }

@@ -164,6 +164,8 @@ extension HealthType {
     case .exerciseMinutes: String(localized: "Exercise minutes")
     case .activeEnergy: String(localized: "Active energy")
     case .walkingRunningDistance: String(localized: "Walking + running distance")
+    case .cyclingDistance: String(localized: "Cycling distance")
+    case .swimmingDistance: String(localized: "Swimming distance")
     case .restingEnergy: String(localized: "Resting energy")
     case .flightsClimbed: String(localized: "Flights climbed")
     case .standMinutes: String(localized: "Stand minutes")
@@ -176,6 +178,7 @@ extension HealthType {
     case .walkingHeartRateAverage: String(localized: "Walking heart rate average")
     case .heartRate: String(localized: "Heart rate")
     case .heartRateVariability: String(localized: "Heart rate variability")
+    case .heartRateRecovery: String(localized: "Cardio recovery")
     case .cardioFitness: String(localized: "Cardio fitness")
     case .respiratoryRate: String(localized: "Respiratory rate")
     case .breathingDisturbances: String(localized: "Breathing disturbances")
@@ -198,6 +201,8 @@ extension HealthType {
     case .exerciseMinutes: "figure.run"
     case .activeEnergy: "flame.fill"
     case .walkingRunningDistance: "figure.walk"
+    case .cyclingDistance: "figure.outdoor.cycle"
+    case .swimmingDistance: "figure.pool.swim"
     case .restingEnergy: "flame.fill"
     case .flightsClimbed: "figure.stairs"
     case .standMinutes: "figure.stand"
@@ -210,6 +215,7 @@ extension HealthType {
     case .walkingHeartRateAverage: "heart.fill"
     case .heartRate: "heart.fill"
     case .heartRateVariability: "heart.fill"
+    case .heartRateRecovery: "heart.fill"
     case .cardioFitness: "heart.fill"
     case .respiratoryRate: "lungs.fill"
     case .breathingDisturbances: "lungs.fill"

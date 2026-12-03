@@ -686,6 +686,79 @@ import Testing
     #expect(try store.dailyValues(day: day("2026-09-01"))[.bodyFatPercentage] == nil)
   }
 
+  @Test func sportTypesAreExportedInHealthKitUnitsAndARideAcrossAMonthEndStaysInItsStartMonth() async throws {
+    // The ride runs from 23:30 on Aug 31 to 00:30 on Sep 1 in Sao Paulo, the export zone.
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let ride = makeSample(
+      type: .cyclingDistance, start: "2026-09-01T02:30:00Z", end: "2026-09-01T03:30:00Z", value: .quantity(18296))
+    let swim = makeSample(type: .swimmingDistance, start: "2026-08-31T15:00:00Z", value: .quantity(1474.6))
+    let firstRecovery = makeSample(type: .heartRateRecovery, start: "2026-08-31T15:00:00Z", value: .quantity(0.4))
+    let secondRecovery = makeSample(type: .heartRateRecovery, start: "2026-08-31T20:00:00Z", value: .quantity(0.66))
+    await health.queue(HealthChanges(added: [ride]), for: .cyclingDistance)
+    await health.queue(HealthChanges(added: [swim]), for: .swimmingDistance)
+    await health.queue(HealthChanges(added: [firstRecovery, secondRecovery]), for: .heartRateRecovery)
+    await health.setStatistic(9.1, for: .cyclingDistance, day: day("2026-08-31"))
+    await health.setStatistic(9.196, for: .cyclingDistance, day: day("2026-09-01"))
+    // Not the raw sample's 1474.6: the note has to show the statistic.
+    await health.setStatistic(1524.6, for: .swimmingDistance, day: day("2026-08-31"))
+    // Not the raw readings' 31.8 average: the note has to show the statistic.
+    await health.setStatistic(34.8, for: .heartRateRecovery, day: day("2026-08-31"))
+    let destination = FakeDestination()
+    let formats = FormatSettings()
+    formats.selected = [.json, .csv, .markdown]
+    let runner = makeRunner(store: store, health: health, destination: destination, formats: formats)
+
+    _ = await run(runner)
+
+    let root = "Vital Courier/"
+    let rideID = ride.uuid.uuidString
+    let rideJSON = destination.text(at: root + "json/cycling-distance/2026-08.json")
+    #expect(rideJSON?.contains("\"value\":18296}") == true)
+    #expect(rideJSON?.contains("\"unit\":\"m\"") == true)
+    #expect(rideJSON?.components(separatedBy: rideID).count == 2)
+    let rideCSV = destination.text(at: root + "csv/cycling-distance/2026-08.csv")
+    #expect(rideCSV?.contains(",18296.0,m,") == true)
+    #expect(rideCSV?.components(separatedBy: rideID).count == 2)
+    #expect(destination.text(at: root + "json/cycling-distance/2026-09.json")?.contains(rideID) != true)
+    #expect(destination.text(at: root + "csv/cycling-distance/2026-09.csv")?.contains(rideID) != true)
+    let swimJSON = destination.text(at: root + "json/swimming-distance/2026-08.json")
+    #expect(swimJSON?.contains("\"value\":1474.6}") == true)
+    #expect(swimJSON?.contains("\"unit\":\"m\"") == true)
+    #expect(destination.text(at: root + "csv/swimming-distance/2026-08.csv")?.contains(",1474.6,m,") == true)
+    let recoveryJSON = destination.text(at: root + "json/heart-rate-recovery/2026-08.json")
+    #expect(recoveryJSON?.contains("\"value\":0.4}") == true)
+    #expect(recoveryJSON?.contains("\"value\":0.66}") == true)
+    #expect(recoveryJSON?.contains("\"unit\":\"count/s\"") == true)
+    let recoveryCSV = destination.text(at: root + "csv/heart-rate-recovery/2026-08.csv")
+    #expect(recoveryCSV?.contains(",0.4,count/s,") == true)
+    #expect(recoveryCSV?.contains(",0.66,count/s,") == true)
+    let augustLast = destination.text(at: root + "daily/2026-08-31.md")
+    #expect(augustLast?.contains("vc_cycling_km: 9.10\nvc_swimming_m: 1525\n") == true)
+    #expect(augustLast?.contains("vc_hr_recovery_bpm: 35\n") == true)
+    let septemberFirst = destination.text(at: root + "daily/2026-09-01.md")
+    #expect(septemberFirst?.contains("vc_cycling_km: 9.20\n") == true)
+    #expect(septemberFirst?.contains("vc_swimming_m") == false)
+    #expect(septemberFirst?.contains("vc_hr_recovery_bpm") == false)
+
+    await health.queue(HealthChanges(deletedUUIDs: [ride.uuid]), for: .cyclingDistance)
+    await health.setStatistic(nil, for: .cyclingDistance, day: day("2026-08-31"))
+    await health.setStatistic(nil, for: .cyclingDistance, day: day("2026-09-01"))
+    _ = await run(runner)
+
+    let augustAfter = destination.text(at: root + "daily/2026-08-31.md")
+    #expect(augustAfter?.contains("vc_cycling_km") == false)
+    #expect(augustAfter?.contains("vc_swimming_m: 1525\n") == true)
+    #expect(augustAfter?.contains("vc_hr_recovery_bpm: 35\n") == true)
+    let septemberAfter = try #require(destination.text(at: root + "daily/2026-09-01.md"))
+    #expect(!septemberAfter.contains("vc_cycling_km"))
+    let rideJSONAfter = try #require(destination.text(at: root + "json/cycling-distance/2026-08.json"))
+    #expect(rideJSONAfter.contains("\"samples\":[]"))
+    #expect(!rideJSONAfter.contains(rideID))
+    let rideCSVAfter = try #require(destination.text(at: root + "csv/cycling-distance/2026-08.csv"))
+    #expect(rideCSVAfter == "uuid,start,end,value,unit,source,device,metadata\n")
+  }
+
   @Test func aBreathingDisturbancesNightStartingInAnotherZonesAugustStaysInAugustFilesNotTheExportZonesSeptember()
     async throws
   {

@@ -8,6 +8,8 @@ import Testing
     #expect(HealthType.exerciseMinutes.statisticsAggregation == .sum)
     #expect(HealthType.activeEnergy.statisticsAggregation == .sum)
     #expect(HealthType.walkingRunningDistance.statisticsAggregation == .sum)
+    #expect(HealthType.cyclingDistance.statisticsAggregation == .sum)
+    #expect(HealthType.swimmingDistance.statisticsAggregation == .sum)
     #expect(HealthType.restingEnergy.statisticsAggregation == .sum)
     #expect(HealthType.flightsClimbed.statisticsAggregation == .sum)
     #expect(HealthType.standMinutes.statisticsAggregation == .sum)
@@ -16,6 +18,7 @@ import Testing
     #expect(HealthType.walkingStepLength.statisticsAggregation == .average)
     #expect(HealthType.walkingAsymmetry.statisticsAggregation == .average)
     #expect(HealthType.doubleSupportTime.statisticsAggregation == .average)
+    #expect(HealthType.heartRateRecovery.statisticsAggregation == .average)
     #expect(HealthType.cardioFitness.statisticsAggregation == .average)
     #expect(HealthType.restingHeartRate.statisticsAggregation == .average)
     #expect(HealthType.walkingHeartRateAverage.statisticsAggregation == .average)
@@ -40,14 +43,26 @@ import Testing
     #expect(HealthType.walkingHeartRateAverage.siUnit == "count/s")
   }
 
-  @Test func exactlyTheTwentyStatisticsTypesUseTheStatisticsQuery() {
+  @Test func exactlyTheTwentyThreeStatisticsTypesUseTheStatisticsQuery() {
     #expect(
       HealthType.allCases.filter(\.usesStatisticsQuery) == [
-        .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
-        .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime,
-        .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness,
-        .respiratoryRate, .bloodGlucose, .bloodOxygen,
+        .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
+        .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
+        .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
+        .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .bloodGlucose, .bloodOxygen,
       ])
+  }
+
+  @Test func cyclingAndSwimmingDistanceAreStoredInMetres() {
+    #expect(HealthType.cyclingDistance.folderName == "cycling-distance")
+    #expect(HealthType.cyclingDistance.siUnit == "m")
+    #expect(HealthType.swimmingDistance.folderName == "swimming-distance")
+    #expect(HealthType.swimmingDistance.siUnit == "m")
+  }
+
+  @Test func heartRateRecoveryIsStoredPerSecond() {
+    #expect(HealthType.heartRateRecovery.folderName == "heart-rate-recovery")
+    #expect(HealthType.heartRateRecovery.siUnit == "count/s")
   }
 
   @Test func exerciseMinutesIsStoredInSeconds() {

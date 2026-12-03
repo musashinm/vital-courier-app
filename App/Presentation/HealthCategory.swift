@@ -48,13 +48,15 @@ extension HealthType {
   /// The category Apple Health's Browse tab presents the type in. Exhaustive, so a new type has to be placed to compile.
   var category: HealthCategory {
     switch self {
-    case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .restingEnergy, .flightsClimbed,
-      .standMinutes:
+    case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
+      .restingEnergy, .flightsClimbed, .standMinutes:
       .activity
     case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature: .bodyMeasurements
     case .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime: .mobility
     case .menstrualFlow, .spotting: .cycleTracking
-    case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability, .cardioFitness: .heart
+    case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateVariability, .heartRateRecovery,
+      .cardioFitness:
+      .heart
     case .respiratoryRate, .bloodOxygen, .breathingDisturbances: .respiratory
     case .sleep: .sleep
     case .bloodGlucose: .vitals
