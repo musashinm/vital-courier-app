@@ -222,12 +222,17 @@ import VitalCourierCore
     let transaction = try await session.buyProduct(identifier: tier.productID)
     await transaction.finish()
     let deadline = ContinuousClock.now + .seconds(10)
+    // Under load StoreKitTest can return from the purchase before any sequence lists it, so "not unfinished" alone can be true too early.
     while ContinuousClock.now < deadline {
+      var isInHistory = false
+      for await result in Transaction.all where result.unsafePayloadValue.id == transaction.id {
+        isInHistory = true
+      }
       var stillUnfinished = false
       for await result in Transaction.unfinished where result.unsafePayloadValue.id == transaction.id {
         stillUnfinished = true
       }
-      if !stillUnfinished { return }
+      if isInHistory && !stillUnfinished { return }
       await transaction.finish()
       try await Task.sleep(for: .milliseconds(100))
     }
