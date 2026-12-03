@@ -11,7 +11,7 @@
         }
       }
     },
-    "%@. %lld types. %lld types have been silent for a week." : {
+    "%@. %lld types. %lld types have been silent for 30 days." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -47,13 +47,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg type has been silent for a week"
+                      "value" : "%arg type has been silent for 30 days"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg types have been silent for a week"
+                      "value" : "%arg types have been silent for 30 days"
                     }
                   }
                 }
@@ -95,13 +95,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg tipo está sem dados há uma semana"
+                      "value" : "%arg tipo está sem dados há 30 dias"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg tipos estão sem dados há uma semana"
+                      "value" : "%arg tipos estão sem dados há 30 dias"
                     }
                   }
                 }
@@ -822,7 +822,7 @@
         }
       }
     },
-    "%lld types · %lld silent for a week" : {
+    "%lld types · %lld silent for 30 days" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -858,13 +858,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg silent for a week"
+                      "value" : "%arg silent for 30 days"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg silent for a week"
+                      "value" : "%arg silent for 30 days"
                     }
                   }
                 }
@@ -906,13 +906,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg sem dados há uma semana"
+                      "value" : "%arg sem dados há 30 dias"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg sem dados há uma semana"
+                      "value" : "%arg sem dados há 30 dias"
                     }
                   }
                 }
@@ -2246,12 +2246,12 @@
         }
       }
     },
-    "No data received in 7 days" : {
+    "No data received in 30 days" : {
       "localizations" : {
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum dado recebido em 7 dias"
+            "value" : "Nenhum dado recebido em 30 dias"
           }
         }
       }

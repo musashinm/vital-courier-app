@@ -119,8 +119,8 @@ extension TypeRecency {
       let dayText = formatter.day(day, today: today)
       guard let source else { return localization.string("Updated \(dayText)") }
       return localization.string("Updated \(dayText) · \(source)")
-    case .silentForAWeek:
-      return localization.string("No data received in 7 days")
+    case .silent:
+      return localization.string("No data received in 30 days")
     case .noDataYet:
       return localization.string("No data yet")
     }

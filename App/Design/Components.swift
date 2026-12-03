@@ -90,7 +90,7 @@ struct DetailRow: View {
   }
 }
 
-/// The seven-day hint with underlined "Review access" and a chevron running on at the end of the same text, so the link wraps with the sentence and stays attached at Accessibility 5 (design §3, boards 19 and 25). The link opens the app's page in Settings (design open question 4). The tap target is the underlined words; the chevron is part of the same line.
+/// The silence hint with underlined "Review access" and a chevron running on at the end of the same text, so the link wraps with the sentence and stays attached at Accessibility 5 (design §3, boards 19 and 25). The link opens the app's page in Settings (design open question 4). The tap target is the underlined words; the chevron is part of the same line.
 struct SilentTypeHint: View {
   var body: some View {
     Text("This can be normal. If you expected data, review Apple Health access. \(Self.reviewAccessLink)")

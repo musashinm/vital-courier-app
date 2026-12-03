@@ -210,13 +210,32 @@ import Testing
     )
   }
 
-  @Test func aTypeGoesSilentAfterSevenDays() {
-    let today = day("2026-10-03")
+  @Test func aWarningTypeGoesSilentAfter30Days() {
+    let today = day("2026-10-31")
+    for type in [HealthType.steps, .cyclingDistance] {
+      #expect(
+        TypeRecency.resolve(type: type, latestDay: day("2026-10-02"), today: today) == .updated(day("2026-10-02")))
+      #expect(TypeRecency.resolve(type: type, latestDay: day("2026-10-01"), today: today) == .silent)
+      #expect(TypeRecency.resolve(type: type, latestDay: day("2026-09-30"), today: today) == .silent)
+    }
+  }
+
+  @Test func aTypeWithNoStoredDayNeverWarns() {
+    for type in HealthType.allCases {
+      #expect(TypeRecency.resolve(type: type, latestDay: nil, today: day("2026-10-31")) == .noDataYet)
+    }
+  }
+
+  @Test func typesThatDoNotWarnStayUpdatedWithAYearOldDay() {
+    let oldDay = day("2025-10-31")
+    for type in HealthType.allCases where !type.warnsWhenSilent {
+      #expect(TypeRecency.resolve(type: type, latestDay: oldDay, today: day("2026-10-31")) == .updated(oldDay))
+    }
+  }
+
+  @Test func exactlySevenTypesNeverWarn() {
     #expect(
-      TypeRecency.resolve(latestDay: day("2026-09-27"), setupDay: nil, today: today) == .updated(day("2026-09-27")))
-    #expect(TypeRecency.resolve(latestDay: day("2026-09-26"), setupDay: nil, today: today) == .silentForAWeek)
-    #expect(TypeRecency.resolve(latestDay: nil, setupDay: day("2026-09-27"), today: today) == .noDataYet)
-    #expect(TypeRecency.resolve(latestDay: nil, setupDay: day("2026-09-26"), today: today) == .silentForAWeek)
-    #expect(TypeRecency.resolve(latestDay: nil, setupDay: nil, today: today) == .noDataYet)
+      Set(HealthType.allCases.filter { !$0.warnsWhenSilent })
+        == [.weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .bloodGlucose, .menstrualFlow, .spotting])
   }
 }

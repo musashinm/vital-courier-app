@@ -17,7 +17,7 @@ struct CategoryPresentation: Equatable {
     let silentCount = silentCount
     let isCycle = category == .cycleTracking
     if silentCount > 0 {
-      return localization.string("\(typeCount) types · \(silentCount) silent for a week")
+      return localization.string("\(typeCount) types · \(silentCount) silent for 30 days")
     }
     if let latestDay {
       let dayText = formatter.day(latestDay, today: today)
@@ -38,7 +38,7 @@ struct CategoryPresentation: Equatable {
     let silentCount = silentCount
     let isCycle = category == .cycleTracking
     if silentCount > 0 {
-      return localization.string("\(name). \(typeCount) types. \(silentCount) types have been silent for a week.")
+      return localization.string("\(name). \(typeCount) types. \(silentCount) types have been silent for 30 days.")
     }
     if let latestDay {
       let dayText = formatter.day(latestDay, today: today)

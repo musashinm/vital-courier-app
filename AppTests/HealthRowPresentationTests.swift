@@ -6,7 +6,6 @@ import VitalCourierCore
 
 @Suite struct HealthRowPresentationTests {
   let today = day("2026-11-16")
-  let setupDay = day("2026-10-01")
   let english = StatusDateFormatter(localization: .english, timeZone: saoPaulo)
 
   func snapshot(
@@ -21,10 +20,10 @@ import VitalCourierCore
   }
 
   func resolve(
-    _ type: HealthType, _ snapshot: StoreStatusSnapshot?, setupDay: DayKey? = day("2026-10-01"), today: DayKey? = nil
+    _ type: HealthType, _ snapshot: StoreStatusSnapshot?, today: DayKey? = nil
   ) -> HealthRowPresentation {
     HealthRowPresentation.resolve(
-      type: type, snapshot: snapshot, setupDay: setupDay, today: today ?? self.today, formatter: english)
+      type: type, snapshot: snapshot, today: today ?? self.today, formatter: english)
   }
 
   @Test func dailyTypeUpdatedTodayReadsItsDay() {
@@ -34,9 +33,9 @@ import VitalCourierCore
     #expect(row.latestDay == day("2026-11-16"))
   }
 
-  @Test func dailyTypeSilentForAWeek() {
-    let row = resolve(.steps, snapshot(daily: [.steps: "2026-11-09"]))
-    #expect(row.valueText == "No data received in 7 days")
+  @Test func dailyTypeSilentAfter30Days() {
+    let row = resolve(.steps, snapshot(daily: [.steps: "2026-10-17"]))
+    #expect(row.valueText == "No data received in 30 days")
     #expect(row.isSilent == true)
   }
 
@@ -64,24 +63,29 @@ import VitalCourierCore
 
   @Test func nilSnapshotResolvesEveryPathWithoutData() {
     for type in HealthType.allCases {
-      let row = resolve(type, nil, setupDay: nil)
+      let row = resolve(type, nil)
       #expect(row.latestDay == nil)
       #expect(row.isSilent == false)
       #expect(row.valueText == (HealthType.cycleTypes.contains(type) ? "No entries yet" : "No data yet"))
     }
   }
 
-  @Test func neverSeenTypeGoesSilentSevenDaysAfterSetup() {
-    let silent = resolve(.steps, snapshot(), today: day("2026-10-08"))
-    #expect(silent.isSilent == true)
-    #expect(silent.valueText == "No data received in 7 days")
-    #expect(silent.latestDay == nil)
-    let waiting = resolve(.steps, snapshot(), today: day("2026-10-07"))
-    #expect(waiting.isSilent == false)
-    #expect(waiting.valueText == "No data yet")
+  @Test func neverSeenTypeSaysNoDataYetHoweverLateTheDate() {
+    let row = resolve(.steps, snapshot(), today: day("2027-11-16"))
+    #expect(row.isSilent == false)
+    #expect(row.valueText == "No data yet")
+    #expect(row.latestDay == nil)
   }
 
-  @Test func noSetupDayNeverGoesSilent() {
-    #expect(resolve(.steps, snapshot(), setupDay: nil, today: day("2027-11-16")).isSilent == false)
+  @Test func dailyTypeJustUnder30DaysIsNotSilent() {
+    let row = resolve(.steps, snapshot(daily: [.steps: "2026-10-18"]))
+    #expect(row.isSilent == false)
+    #expect(row.valueText == "Updated Oct 18")
+  }
+
+  @Test func handAddedTypeNeverWarnsHoweverOld() {
+    let row = resolve(.weight, snapshot(daily: [.weight: "2025-11-16"]))
+    #expect(row.isSilent == false)
+    #expect(row.valueText == "Updated Nov 16, 2025")
   }
 }

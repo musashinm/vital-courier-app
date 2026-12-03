@@ -34,6 +34,20 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   case menstrualFlow
   case spotting
 
+  /// Whether Home warns when the type's stored days stop arriving. The types the person adds by hand, and the two cycle types, never warn. No `default`, so a new type has to be classified.
+  public var warnsWhenSilent: Bool {
+    switch self {
+    case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .bloodGlucose, .menstrualFlow, .spotting:
+      false
+    case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
+      .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
+      .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
+      .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .breathingDisturbances,
+      .bloodOxygen, .sleep, .wristTemperature:
+      true
+    }
+  }
+
   /// The types every install exports.
   public static let baseTypes: [HealthType] = [
     .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,

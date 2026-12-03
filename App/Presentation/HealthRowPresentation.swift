@@ -11,7 +11,7 @@ struct HealthRowPresentation: Equatable {
   let latestDay: DayKey?
 
   static func resolve(
-    type: HealthType, snapshot: StoreStatusSnapshot?, setupDay: DayKey?, today: DayKey,
+    type: HealthType, snapshot: StoreStatusSnapshot?, today: DayKey,
     formatter: StatusDateFormatter
   ) -> HealthRowPresentation {
     if HealthType.cycleTypes.contains(type) {
@@ -27,11 +27,11 @@ struct HealthRowPresentation: Equatable {
         isSilent: false, latestDay: latestDay)
     }
     let latestDay = snapshot?.latestDailyValueDays[type]
-    let recency = TypeRecency.resolve(latestDay: latestDay, setupDay: setupDay, today: today)
+    let recency = TypeRecency.resolve(type: type, latestDay: latestDay, today: today)
     return HealthRowPresentation(
       type: type,
       valueText: recency.valueText(
         formatter: formatter, today: today, source: type == .sleep ? snapshot?.latestSleepSource : nil),
-      isSilent: recency == .silentForAWeek, latestDay: latestDay)
+      isSilent: recency == .silent, latestDay: latestDay)
   }
 }

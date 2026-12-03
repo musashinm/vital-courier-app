@@ -1,7 +1,7 @@
 import Foundation
 import VitalCourierCore
 
-/// Home's value line for the two cycle rows (Cycle Tracking Spec, UI): the last logged day. No "silent for a week" warning, since cycle data is irregular by nature.
+/// Home's value line for the two cycle rows (Cycle Tracking Spec, UI): the last logged day. No "silent for 30 days" warning, since cycle data is irregular by nature.
 enum CycleRowText {
   static func valueText(
     for type: HealthType, snapshot: StoreStatusSnapshot?, formatter: StatusDateFormatter, today: DayKey

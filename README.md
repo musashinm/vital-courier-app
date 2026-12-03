@@ -34,6 +34,20 @@ A run that reads HealthKit works month by month, newest first, writing each mont
 
 The History screen lists every run with its trigger and result.
 
+## When a type goes silent
+
+Home warns when data that used to arrive has stopped. A type goes silent once the newest day with a saved daily value is 30 or more days old. That can be normal, for example when you stop swimming for the winter. It can also mean the app lost access to that type in Apple Health. HealthKit doesn't tell apps whether read access was denied, so the app can't say which one it is.
+
+When a category has two or more types, Home shows how many are silent, such as "1 silent for 30 days". Inside the category, the type is under Needs attention with "No data received in 30 days" and a link to review access. A type that is alone in its category, such as sleep, shows that message and the link directly on Home.
+
+These don't warn:
+
+- A type with no saved daily value. It says "No data yet", whether access was denied or Health has nothing.
+- Types usually added by hand: weight, body fat percentage, lean body mass, body mass index and blood glucose. They show their last day, however old it is.
+- The two cycle types, menstrual flow and spotting. They show their latest entry, or "No entries yet".
+
+This warning is per type. Home has separate messages for when the last successful Health read was 24 or more hours ago and for when the app has no health data at all. A silent type doesn't send notifications or change the exported files.
+
 ## Privacy
 
 Vital Courier makes no network connections of its own and sends Health data nowhere. It reads HealthKit, keeps a local copy in an SQLite database on the phone (excluded from backups), and writes files only to the folder you picked. If that folder is in iCloud Drive or another synced location, the system or that provider syncs the files, not the app. The only link out is the privacy policy link in Settings, which the system browser opens: [vitalcourier.app/privacy](https://vitalcourier.app/privacy).

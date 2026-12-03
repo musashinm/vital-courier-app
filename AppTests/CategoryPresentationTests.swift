@@ -50,8 +50,27 @@ import VitalCourierCore
   @Test func warningOutranksLatest() {
     let heart = category(
       .heart, [row(.heartRate, day: "2026-11-16"), row(.restingHeartRate, day: "2026-11-01", silent: true)])
-    #expect(heart.summaryText(formatter: english, today: today) == "2 types · 1 silent for a week")
-    #expect(heart.summaryText(formatter: portuguese, today: today) == "2 tipos · 1 sem dados há uma semana")
+    #expect(heart.summaryText(formatter: english, today: today) == "2 types · 1 silent for 30 days")
+    #expect(heart.summaryText(formatter: portuguese, today: today) == "2 tipos · 1 sem dados há 30 dias")
+    #expect(
+      heart.accessibilityLabel(formatter: english, today: today)
+        == "Heart. 2 types. 1 type has been silent for 30 days.")
+    #expect(
+      heart.accessibilityLabel(formatter: portuguese, today: today)
+        == "Coração. 2 tipos. 1 tipo está sem dados há 30 dias.")
+  }
+
+  @Test func bodyMeasurementsWithOldWeightAndNoWristTemperatureDoNotWarn() {
+    let snapshot = StoreStatusSnapshot(
+      latestRun: nil, lastSuccessfulReadAt: nil, dailyValuesFailureStreakStart: nil,
+      latestDailyValueDays: [.weight: day("2025-11-16")], latestSleepSource: nil, latestFlowDay: nil,
+      latestFlow: nil, latestSpottingDay: nil)
+    let rows = HomeHealthItems.rows(of: .bodyMeasurements, enabledTypes: HealthType.baseTypes) { type in
+      .resolve(type: type, snapshot: snapshot, today: today, formatter: english)
+    }
+    let bodyMeasurements = category(.bodyMeasurements, rows)
+    #expect(bodyMeasurements.silentCount == 0)
+    #expect(bodyMeasurements.summaryText(formatter: english, today: today) == "5 types · Latest Nov 16, 2025")
   }
 
   @Test func latestSummaryUsesTheNewestDay() {
@@ -91,10 +110,12 @@ import VitalCourierCore
     let silentHeart = category(.heart, filler(6, silent: 2, day: "2026-11-16"))
     #expect(
       silentHeart.accessibilityLabel(formatter: english, today: today)
-        == "Heart. 6 types. 2 types have been silent for a week.")
+        == "Heart. 6 types. 2 types have been silent for 30 days.")
     #expect(
       silentHeart.accessibilityLabel(formatter: portuguese, today: today)
-        == "Coração. 6 tipos. 2 tipos estão sem dados há uma semana.")
+        == "Coração. 6 tipos. 2 tipos estão sem dados há 30 dias.")
+    #expect(silentHeart.summaryText(formatter: english, today: today) == "6 types · 2 silent for 30 days")
+    #expect(silentHeart.summaryText(formatter: portuguese, today: today) == "6 tipos · 2 sem dados há 30 dias")
 
     let activity = category(.activity, filler(12, day: "2026-11-16"))
     #expect(activity.accessibilityLabel(formatter: english, today: today) == "Activity. 12 types. Latest today.")
@@ -130,11 +151,12 @@ import VitalCourierCore
     let heart = category(.heart, [row(.heartRate, day: "2026-11-16", silent: true)])
     #expect(
       heart.accessibilityLabel(formatter: english, today: today)
-        == "Heart. 1 type. 1 type has been silent for a week.")
+        == "Heart. 1 type. 1 type has been silent for 30 days.")
     #expect(
       heart.accessibilityLabel(formatter: portuguese, today: today)
-        == "Coração. 1 tipo. 1 tipo está sem dados há uma semana.")
-    #expect(heart.summaryText(formatter: english, today: today) == "1 type · 1 silent for a week")
+        == "Coração. 1 tipo. 1 tipo está sem dados há 30 dias.")
+    #expect(heart.summaryText(formatter: english, today: today) == "1 type · 1 silent for 30 days")
+    #expect(heart.summaryText(formatter: portuguese, today: today) == "1 tipo · 1 sem dados há 30 dias")
   }
 
   @Test func detailPutsSilentTypesFirstAlphabetically() {

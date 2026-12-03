@@ -112,17 +112,16 @@ public enum HomeSummary: Equatable, Sendable {
 /// One Health data row (design §3): recency of stored data, never a health interpretation or a permission claim.
 public enum TypeRecency: Equatable, Sendable {
   case updated(DayKey)
-  case silentForAWeek
-  /// No daily value yet and setup is less than seven days old. "No data yet" is this plan's copy; the design has no row for it.
+  case silent
+  /// No stored daily value for the type: it never warns, whether access was denied or Health has nothing. "No data yet" is this plan's copy; the design has no row for it.
   case noDataYet
 
-  public static let silentDays = 7
+  public static let silentDays = 30
 
-  public static func resolve(latestDay: DayKey?, setupDay: DayKey?, today: DayKey) -> TypeRecency {
-    if let latestDay {
-      return today >= latestDay.adding(days: silentDays) ? .silentForAWeek : .updated(latestDay)
-    }
-    if let setupDay, today >= setupDay.adding(days: silentDays) { return .silentForAWeek }
-    return .noDataYet
+  /// A type that warns goes silent once its newest stored day is `silentDays` old. A type with no stored day never warns.
+  public static func resolve(type: HealthType, latestDay: DayKey?, today: DayKey) -> TypeRecency {
+    guard let latestDay else { return .noDataYet }
+    if type.warnsWhenSilent, today >= latestDay.adding(days: silentDays) { return .silent }
+    return .updated(latestDay)
   }
 }
