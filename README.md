@@ -38,7 +38,7 @@ The History screen lists every run with its trigger and result.
 
 Home warns when data that used to arrive has stopped. A type goes silent once the newest day with a saved daily value is 30 or more days old. That can be normal, for example when you stop swimming for the winter. It can also mean the app lost access to that type in Apple Health. HealthKit doesn't tell apps whether read access was denied, so the app can't say which one it is.
 
-The category on Home says how many of its types are silent, such as "1 silent for 30 days". Inside the category, the type is under Needs attention with "No data received in 30 days" and a link to review access.
+When a category has two or more types, Home shows how many are silent, such as "1 silent for 30 days". Inside the category, the type is under Needs attention with "No data received in 30 days" and a link to review access. A type that is alone in its category, such as sleep, shows that message and the link directly on Home.
 
 These don't warn:
 
@@ -46,7 +46,7 @@ These don't warn:
 - Types usually added by hand: weight, body fat percentage, lean body mass, body mass index and blood glucose. They show their last day, however old it is.
 - The two cycle types, menstrual flow and spotting. They show their latest entry, or "No entries yet".
 
-This warning is per type. Home has separate messages for when no Health read has worked for 24 hours and for when the app has no health data at all. A silent type doesn't send notifications or change the exported files.
+This warning is per type. Home has separate messages for when the last successful Health read was 24 or more hours ago and for when the app has no health data at all. A silent type doesn't send notifications or change the exported files.
 
 ## Privacy
 
