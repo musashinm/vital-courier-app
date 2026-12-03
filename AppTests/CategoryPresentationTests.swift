@@ -52,6 +52,12 @@ import VitalCourierCore
       .heart, [row(.heartRate, day: "2026-11-16"), row(.restingHeartRate, day: "2026-11-01", silent: true)])
     #expect(heart.summaryText(formatter: english, today: today) == "2 types · 1 silent for 30 days")
     #expect(heart.summaryText(formatter: portuguese, today: today) == "2 tipos · 1 sem dados há 30 dias")
+    #expect(
+      heart.accessibilityLabel(formatter: english, today: today)
+        == "Heart. 2 types. 1 type has been silent for 30 days.")
+    #expect(
+      heart.accessibilityLabel(formatter: portuguese, today: today)
+        == "Coração. 2 tipos. 1 tipo está sem dados há 30 dias.")
   }
 
   @Test func bodyMeasurementsWithOldWeightAndNoWristTemperatureDoNotWarn() {

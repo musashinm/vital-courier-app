@@ -216,6 +216,7 @@ import Testing
       #expect(
         TypeRecency.resolve(type: type, latestDay: day("2026-10-02"), today: today) == .updated(day("2026-10-02")))
       #expect(TypeRecency.resolve(type: type, latestDay: day("2026-10-01"), today: today) == .silent)
+      #expect(TypeRecency.resolve(type: type, latestDay: day("2026-09-30"), today: today) == .silent)
     }
   }
 
