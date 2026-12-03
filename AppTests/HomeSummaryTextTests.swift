@@ -123,8 +123,8 @@ import VitalCourierCore
       TypeRecency.updated(day("2026-09-24")).valueText(formatter: english, today: today, source: nil)
         == "Updated Sep 24")
     #expect(
-      TypeRecency.silentForAWeek.valueText(formatter: english, today: today, source: "Apple Watch")
-        == "No data received in 7 days")
+      TypeRecency.silent.valueText(formatter: english, today: today, source: "Apple Watch")
+        == "No data received in 30 days")
     #expect(TypeRecency.noDataYet.valueText(formatter: english, today: today, source: nil) == "No data yet")
   }
 
@@ -241,15 +241,15 @@ import VitalCourierCore
       TypeRecency.updated(day("2026-09-24")).valueText(formatter: portuguese, today: today, source: nil)
         == "Atualizado 24 de set.")
     #expect(
-      TypeRecency.silentForAWeek.valueText(formatter: portuguese, today: today, source: nil)
-        == "Nenhum dado recebido em 7 dias")
+      TypeRecency.silent.valueText(formatter: portuguese, today: today, source: nil)
+        == "Nenhum dado recebido em 30 dias")
     #expect(TypeRecency.noDataYet.valueText(formatter: portuguese, today: today, source: nil) == "Nenhum dado ainda")
     #expect(
       TypeRecency.updated(day("2026-10-02")).valueText(formatter: portuguese, today: today, source: nil)
         == "Atualizado ontem")
     #expect(
-      TypeRecency.silentForAWeek.valueText(formatter: portuguese, today: today, source: "Apple Watch")
-        == "Nenhum dado recebido em 7 dias")
+      TypeRecency.silent.valueText(formatter: portuguese, today: today, source: "Apple Watch")
+        == "Nenhum dado recebido em 30 dias")
     #expect(
       TypeRecency.noDataYet.valueText(formatter: portuguese, today: today, source: "Apple Watch") == "Nenhum dado ainda"
     )

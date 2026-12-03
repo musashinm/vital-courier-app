@@ -10,9 +10,8 @@ struct CategoryDetailView: View {
   var body: some View {
     let formatter = StatusDateFormatter()
     let today = DayKey(date: model.now, timeZone: .current)
-    let setupDay = model.environment.settings.setupCompletedAt.map { DayKey(date: $0, timeZone: .current) }
     let rows = HomeHealthItems.rows(of: category, enabledTypes: model.enabledTypes) { type in
-      .resolve(type: type, snapshot: model.snapshot, setupDay: setupDay, today: today, formatter: formatter)
+      .resolve(type: type, snapshot: model.snapshot, today: today, formatter: formatter)
     }
     let sections = CategoryDetailSections(rows: rows)
     Group {
