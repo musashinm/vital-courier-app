@@ -151,11 +151,11 @@ public enum HealthKitMapping {
     case .menstrualFlow: menstrualFlowValueName(rawValue: rawValue)
     case .spotting: categoryValueName(rawValue: rawValue, catalogType: .spotting)
     case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
-      .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
+      .workouts, .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
       .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
       .heartRateVariability, .heartRateRecovery,
       .cardioFitness, .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight,
-      .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature, .workouts:
+      .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature:
       sleepValueName(rawValue: rawValue)
     }
   }

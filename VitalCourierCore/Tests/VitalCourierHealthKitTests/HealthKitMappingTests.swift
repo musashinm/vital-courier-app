@@ -565,9 +565,12 @@ private func date(_ iso: String) -> Date {
       #expect(readTypes.contains(HKQuantityType(identifier)))
     }
     #expect(HealthKitMapping.readTypes(for: [.steps]).count == 1)
+    let expectedTotalsIdentifiers: Set<HKQuantityTypeIdentifier> = [
+      .distanceWalkingRunning, .distanceCycling, .distanceSwimming,
+      .distanceRowing, .distancePaddleSports, .distanceSkatingSports,
+      .distanceDownhillSnowSports, .distanceCrossCountrySkiing, .distanceWheelchair,
+    ]
     #expect(HealthKitMapping.workoutDistanceIdentifiers.count == 9)
-    #expect(HealthKitMapping.workoutDistanceIdentifiers.contains(.distanceWalkingRunning))
-    #expect(HealthKitMapping.workoutDistanceIdentifiers.contains(.distanceCycling))
-    #expect(HealthKitMapping.workoutDistanceIdentifiers.contains(.distanceSwimming))
+    #expect(Set(HealthKitMapping.workoutDistanceIdentifiers) == expectedTotalsIdentifiers)
   }
 }
