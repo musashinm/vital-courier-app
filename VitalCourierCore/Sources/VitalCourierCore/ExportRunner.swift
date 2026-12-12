@@ -143,9 +143,15 @@ public final class ExportRunner: Sendable {
           let localUUIDs = try store.sampleUUIDs(type: type, startingIn: window)
           let missing = remote.filter { !localUUIDs.contains($0.uuid) }
           let removed = localUUIDs.subtracting(remoteUUIDs)
-          if missing.isEmpty && removed.isEmpty { continue }
+          // Totals can arrive after the workout, so a stored workout whose totals differ from the fresh read is updated too (Workouts Spec, Verify and changed totals).
+          var changed: [HealthSample] = []
+          if type == .workouts {
+            let stored = try store.workoutTotals(startingIn: window)
+            changed = remote.filter { sample in stored[sample.uuid].map { $0.totals != sample.workout } ?? false }
+          }
+          if missing.isEmpty && removed.isEmpty && changed.isEmpty { continue }
           try store.applyChanges(
-            HealthChanges(added: missing, deletedUUIDs: Array(removed)), for: type, fallbackTimeZone: zone)
+            HealthChanges(added: missing + changed, deletedUUIDs: Array(removed)), for: type, fallbackTimeZone: zone)
           changedTypes.insert(type)
         } catch {
           errors.append("verify \(type.rawValue): \(error)")
@@ -178,7 +184,8 @@ public final class ExportRunner: Sendable {
 
   /// Entries of a type that isn't enabled are left alone, and so are entries outside `month` when one is given. Stored values never lag behind samples Verify added or removed. Returns false when HealthKit refused a statistics query, so the caller stops querying.
   func dailyValuesStep(
-    types: [HealthType], readable: [HealthType], zone: TimeZone, month: String? = nil, errors: inout [String]
+    types: [HealthType], readable: [HealthType], zone: TimeZone, month: String? = nil,
+    preferredWorkoutSource: String?, errors: inout [String]
   ) async -> Bool {
     let dirtyEntries: [DirtyEntry]
     let preferredSleepSource: String?
@@ -207,7 +214,9 @@ public final class ExportRunner: Sendable {
         if HealthType.cycleTypes.contains(entry.type) {
           try store.saveCycleDay(try cycleDayUpdate(for: entry), day: entry.day)
         } else {
-          let value = try await dailyValue(for: entry, zone: zone, preferredSleepSource: preferredSleepSource)
+          let value = try await dailyValue(
+            for: entry, zone: zone, preferredSleepSource: preferredSleepSource,
+            preferredWorkoutSource: preferredWorkoutSource)
           if Task.isCancelled { return true }
           try store.saveDailyValue(value, type: entry.type, day: entry.day)
         }
@@ -227,7 +236,9 @@ public final class ExportRunner: Sendable {
       ? CycleDayRule.flowUpdate(from: samples) : CycleDayRule.spottingUpdate(from: samples)
   }
 
-  func dailyValue(for entry: DirtyEntry, zone: TimeZone, preferredSleepSource: String?) async throws -> DailyValue? {
+  func dailyValue(
+    for entry: DirtyEntry, zone: TimeZone, preferredSleepSource: String?, preferredWorkoutSource: String?
+  ) async throws -> DailyValue? {
     switch entry.type {
     case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
       .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
@@ -260,6 +271,11 @@ public final class ExportRunner: Sendable {
     case .menstrualFlow, .spotting:
       // Never reached: cycle days go through cycleDayUpdate.
       return nil
+    case .workouts:
+      // The count of kept workouts, the same selection the note lists (Workouts Spec, Daily value).
+      let kept = WorkoutDeduplicator.kept(
+        from: try store.workouts(day: entry.day), preferredSource: preferredWorkoutSource)
+      return kept.isEmpty ? nil : DailyValue(value: Double(kept.count))
     }
   }
 

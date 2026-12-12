@@ -12,6 +12,14 @@ import Testing
     return try String(contentsOf: url.appendingPathComponent("SCHEMA.md"), encoding: .utf8)
   }
 
+  /// The text of `## <number>. ...` up to the next `## ` heading.
+  static func section(_ number: Int, of document: String) throws -> String {
+    let headings = document.matches(of: /(?m)^## (\d+)\. .*$/)
+    let index = try #require(headings.firstIndex { Int($0.output.1) == number }, "SCHEMA.md has no section \(number)")
+    let end = headings.indices.contains(index + 1) ? headings[index + 1].range.lowerBound : document.endIndex
+    return String(document[headings[index].range.lowerBound..<end])
+  }
+
   static func backticked(_ token: String) -> String { "`\(token)`" }
 
   /// A summary with every value, minimum, maximum and cycle flag set.
@@ -21,16 +29,31 @@ import Testing
       values[type] = DailyValue(
         value: 1.5, deepHours: 1.0, remHours: 0.5, source: "Apple Watch", minimum: 1.0, maximum: 2.0)
     }
-    let summary = DailySummary(
+    var summary = DailySummary(
       day: DayKey(year: 2026, month: 11, day: 7), values: values,
       cycle: CycleDay(flow: "heavy", periodStart: true, spotting: true))
+    summary.workouts = [
+      WorkoutNoteEntry(
+        start: date("2026-11-07T10:00:00Z"), timeZone: saoPaulo, activity: "running",
+        totals: WorkoutTotals(
+          duration: 1800, activeEnergy: 900_000, distance: 5000, heartRateAverage: 2.5, heartRateMaximum: 3))
+    ]
     return summary
+  }
+
+  static func fullyPopulatedWorkoutSample() -> HealthSample {
+    makeSample(
+      type: .workouts, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:30:00Z", value: .category("running"),
+      workout: WorkoutTotals(
+        duration: 1800, activeEnergy: 900_000, distance: 5000, heartRateAverage: 2.5, heartRateMaximum: 3))
   }
 
   static func keys(inNote data: Data) -> [String] {
     // swiftlint:disable:next optional_data_string_conversion - test helper; the bytes are valid UTF-8
-    String(decoding: data, as: UTF8.self)
-      .split(separator: "\n")
+    let lines = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
+    // Only the frontmatter is the contract: stop at the closing line, before any `## Workouts` body.
+    let closing = lines.dropFirst().firstIndex { $0 == "---" } ?? lines.endIndex
+    return lines[..<closing]
       .filter { $0 != "---" }
       .compactMap { $0.split(separator: ":", maxSplits: 1).first.map(String.init) }
   }
@@ -76,6 +99,7 @@ import Testing
   @Test func csvHeaderIsDocumentedVerbatim() throws {
     let document = try Self.schemaDocument()
     #expect(document.contains(Self.backticked(CSVWriter.header)))
+    #expect(document.contains(Self.backticked(CSVWriter.workoutHeader)))
   }
 
   @Test func everyTypeIsDocumented() throws {
@@ -96,8 +120,18 @@ import Testing
     let period = try #require(file["period"] as? [String: Any])
     let entry = try #require((file["samples"] as? [[String: Any]])?.first)
 
-    let document = try Self.schemaDocument()
-    for key in Set(file.keys).union(period.keys).union(entry.keys) {
+    let workoutData = try JSONWriter.monthFile(
+      type: .workouts, monthKey: "2026-09", samples: [Self.fullyPopulatedWorkoutSample()], timeZone: saoPaulo,
+      generatedAt: date("2026-09-30T15:00:00Z"))
+    let workoutFile = try #require(try JSONSerialization.jsonObject(with: workoutData) as? [String: Any])
+    let workoutEntry = try #require((workoutFile["samples"] as? [[String: Any]])?.first)
+    let workoutTotals = try #require(workoutEntry["workout"] as? [String: Any])
+
+    // Section 4 only: sections 2 and 7 repeat some of these tokens, so a search of the whole file would hide a gap here.
+    let document = try Self.section(4, of: Self.schemaDocument())
+    let everyKey = Set(file.keys).union(period.keys).union(entry.keys).union(workoutEntry.keys).union(
+      workoutTotals.keys)
+    for key in everyKey {
       #expect(document.contains(Self.backticked(key)), "SCHEMA.md does not document the JSON key \(key)")
     }
   }

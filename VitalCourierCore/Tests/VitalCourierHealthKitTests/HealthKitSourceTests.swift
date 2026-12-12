@@ -204,4 +204,57 @@ import VitalCourierCore
   @Test func anAverageMinMaxAggregationAsksForAllThreeDiscreteOptions() {
     #expect(HealthKitSource.statisticsOptions(for: .averageMinMax) == [.discreteAverage, .discreteMin, .discreteMax])
   }
+
+  @Test func workoutTotalsSumEveryDistanceType() throws {
+    let totals = HealthKitSource.workoutTotals(
+      duration: 1800,
+      sumQuantities: [
+        .distanceSwimming: HKQuantity(unit: .meter(), doubleValue: 750),
+        .distanceRowing: HKQuantity(unit: .meterUnit(with: .kilo), doubleValue: 2),
+      ],
+      activeEnergy: HKQuantity(unit: .kilocalorie(), doubleValue: 512),
+      heartRateAverage: HKQuantity(unit: .count().unitDivided(by: .minute()), doubleValue: 152),
+      heartRateMaximum: HKQuantity(unit: .count().unitDivided(by: .minute()), doubleValue: 171))
+
+    #expect(totals.duration == 1800)
+    #expect(totals.distance == 2750)
+    let activeEnergy = try #require(totals.activeEnergy)
+    let heartRateAverage = try #require(totals.heartRateAverage)
+    let heartRateMaximum = try #require(totals.heartRateMaximum)
+    #expect(abs(activeEnergy - 2_142_208) < 0.5)
+    #expect(abs(heartRateAverage - 152.0 / 60) < 1e-9)
+    #expect(abs(heartRateMaximum - 171.0 / 60) < 1e-9)
+  }
+
+  @Test func workoutTotalsIgnoreOtherLengthsAndWrongUnits() {
+    let totals = HealthKitSource.workoutTotals(
+      duration: 600,
+      sumQuantities: [
+        .sixMinuteWalkTestDistance: HKQuantity(unit: .meter(), doubleValue: 500),
+        .distanceCycling: HKQuantity(unit: .count(), doubleValue: 3),
+      ],
+      activeEnergy: nil, heartRateAverage: nil, heartRateMaximum: nil)
+
+    #expect(totals.distance == nil)
+  }
+
+  @Test func workoutTotalsAreNilWhenHealthHasNoStatistics() {
+    let totals = HealthKitSource.workoutTotals(
+      duration: 1800, sumQuantities: [:], activeEnergy: nil, heartRateAverage: nil, heartRateMaximum: nil)
+
+    #expect(totals == WorkoutTotals(duration: 1800))
+  }
+
+  @Test func workoutTotalsDropIncompatibleEnergyAndHeartRateUnits() {
+    let totals = HealthKitSource.workoutTotals(
+      duration: 60,
+      sumQuantities: [:],
+      activeEnergy: HKQuantity(unit: .meter(), doubleValue: 1),
+      heartRateAverage: HKQuantity(unit: .count(), doubleValue: 5),
+      heartRateMaximum: HKQuantity(unit: .count(), doubleValue: 5))
+
+    #expect(totals.activeEnergy == nil)
+    #expect(totals.heartRateAverage == nil)
+    #expect(totals.heartRateMaximum == nil)
+  }
 }

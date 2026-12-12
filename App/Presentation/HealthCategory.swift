@@ -49,7 +49,7 @@ extension HealthType {
   var category: HealthCategory {
     switch self {
     case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
-      .restingEnergy, .flightsClimbed, .standMinutes:
+      .workouts, .restingEnergy, .flightsClimbed, .standMinutes:
       .activity
     case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature: .bodyMeasurements
     case .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime: .mobility

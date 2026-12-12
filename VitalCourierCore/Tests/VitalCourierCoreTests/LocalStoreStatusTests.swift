@@ -89,6 +89,27 @@ import Testing
     #expect(try store.dailyValuesFailureStreakStart() == nil)
   }
 
+  @Test func workoutSourceNamesAreDistinctAndSorted() throws {
+    let store = try LocalStore.inMemory()
+    let workouts = ["strava", "Apple Watch", "Strava", "Apple Watch", "garmin"].enumerated().map { index, source in
+      makeSample(
+        type: .workouts, start: "2026-12-10T0\(index):00:00Z", end: "2026-12-10T0\(index):30:00Z",
+        value: .category("running"), source: source, workout: WorkoutTotals(duration: 1800))
+    }
+    try store.applyChanges(HealthChanges(added: workouts), for: .workouts, fallbackTimeZone: saoPaulo)
+    // Sources that only wrote sleep or steps never show up in the workout list.
+    try store.applyChanges(
+      HealthChanges(added: [
+        makeSample(
+          type: .sleep, start: "2026-12-10T02:00:00Z", end: "2026-12-10T03:00:00Z", value: .category("asleepCore"),
+          source: "Oura")
+      ]), for: .sleep, fallbackTimeZone: saoPaulo)
+    try store.applyChanges(
+      HealthChanges(added: [makeSample(start: "2026-12-10T12:00:00Z", source: "Zepp")]), for: .steps,
+      fallbackTimeZone: saoPaulo)
+    #expect(try store.workoutSourceNames() == ["Apple Watch", "garmin", "Strava", "strava"])
+  }
+
   @Test func sleepSourceNamesAreDistinctAndSortedIgnoringCase() throws {
     let store = try LocalStore.inMemory()
     let sleep = [

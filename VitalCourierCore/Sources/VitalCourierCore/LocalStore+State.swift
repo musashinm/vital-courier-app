@@ -332,6 +332,7 @@ extension LocalStore {
       try db.execute(
         sql: """
           DELETE FROM sample;
+          DELETE FROM workout;
           DELETE FROM anchor;
           DELETE FROM dirty;
           DELETE FROM dailyValue;
@@ -357,7 +358,7 @@ extension LocalStore {
         daysWritten: 0, daysFailed: 0, daysPending: 0, errors: errors))
   }
 
-  /// Writes any pending protection failures to run history. Called when the store opens and after every write that is not a run (a run adds them to its own record): the sleep source choice, Clear local copy, and the record written by the previous call. The queue is only emptied after the row is saved, so a throw leaves it pending; a protection failure while writing the row itself is appended behind them and stays pending for the next call or launch.
+  /// Writes any pending protection failures to run history. Called when the store opens and after every write that is not a run (a run adds them to its own record): the sleep and workout source choices, Clear local copy, and the record written by the previous call. The queue is only emptied after the row is saved, so a throw leaves it pending; a protection failure while writing the row itself is appended behind them and stays pending for the next call or launch.
   public func recordProtectionFailuresInHistory(at startedAt: Date) throws {
     try drainPendingProtectionFailures { failures in
       guard !failures.isEmpty else { return nil }

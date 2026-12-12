@@ -240,6 +240,20 @@ public final class LocalStore: Sendable {
           ALTER TABLE runRecord ADD COLUMN changedTypes TEXT;
           """)
     }
+    // Workouts Spec, Storage: one row per workout sample, keyed by the sample's UUID, holding the totals `sample` has no column for. SQL inlined on purpose: later code must never change what this migration does.
+    migrator.registerMigration("v5-workout") { db in
+      try db.execute(
+        sql: """
+          CREATE TABLE workout (
+              uuid TEXT PRIMARY KEY NOT NULL,
+              durationSeconds REAL NOT NULL,
+              activeEnergyJoules REAL,
+              distanceMetres REAL,
+              heartRateAverage REAL,
+              heartRateMaximum REAL
+          );
+          """)
+    }
     return migrator
   }
 
@@ -256,6 +270,10 @@ public final class LocalStore: Sendable {
     metadataEncoder.outputFormatting = [.sortedKeys]
     try write { db in
       for sample in changes.added {
+        // A workout's totals live in their own table, so a workout without them can't be stored (the read side would call the row corrupt).
+        if sample.type == .workouts && sample.workout == nil {
+          throw LocalStoreError.corruptRow("workout \(sample.uuid.uuidString) has no totals")
+        }
         // A sleep sample can merge nights, so the wake days of its nights are collected from the stored samples before the write.
         let sleepWakeDays =
           sample.type == .sleep
@@ -291,6 +309,23 @@ public final class LocalStore: Sendable {
             valueNumber, valueText, sample.source, sample.device, metadata,
             zone.identifier, sampleDay.description, sampleDay.monthKey,
           ])
+        if sample.type == .workouts, let totals = sample.workout {
+          try db.execute(
+            sql: """
+              INSERT INTO workout (uuid, durationSeconds, activeEnergyJoules, distanceMetres, heartRateAverage, heartRateMaximum)
+              VALUES (?, ?, ?, ?, ?, ?)
+              ON CONFLICT(uuid) DO UPDATE SET
+                  durationSeconds = excluded.durationSeconds,
+                  activeEnergyJoules = excluded.activeEnergyJoules,
+                  distanceMetres = excluded.distanceMetres,
+                  heartRateAverage = excluded.heartRateAverage,
+                  heartRateMaximum = excluded.heartRateMaximum
+              """,
+            arguments: [
+              sample.uuid.uuidString, totals.duration, totals.activeEnergy, totals.distance,
+              totals.heartRateAverage, totals.heartRateMaximum,
+            ])
+        }
         try Self.markTouched(db, uuid: sample.uuid, fallbackTimeZone: fallbackTimeZone)
         try Self.markDirty(db, type: HealthType.sleep.rawValue, days: sleepWakeDays)
       }
@@ -299,6 +334,7 @@ public final class LocalStore: Sendable {
           db, uuid: uuid, incoming: nil, fallbackTimeZone: fallbackTimeZone)
         try Self.markTouched(db, uuid: uuid, fallbackTimeZone: fallbackTimeZone)
         try db.execute(sql: "DELETE FROM sample WHERE uuid = ?", arguments: [uuid.uuidString])
+        try db.execute(sql: "DELETE FROM workout WHERE uuid = ?", arguments: [uuid.uuidString])
         // The deletion can split a night, so the pieces' wake days are dirtied too.
         try Self.markDirty(db, type: HealthType.sleep.rawValue, days: sleepWakeDays)
       }
@@ -432,7 +468,10 @@ public final class LocalStore: Sendable {
     try dbQueue.read { db in
       try Row.fetchAll(
         db,
-        sql: "SELECT * FROM sample WHERE type = ? AND month = ? ORDER BY startTime, uuid",
+        sql: """
+          \(Self.sampleSelect(for: type))
+          WHERE sample.type = ? AND sample.month = ? ORDER BY sample.startTime, sample.uuid
+          """,
         arguments: [type.rawValue, monthKey]
       ).map(Self.sample(from:))
     }
@@ -442,9 +481,53 @@ public final class LocalStore: Sendable {
     try dbQueue.read { db in
       try Row.fetchAll(
         db,
-        sql: "SELECT * FROM sample WHERE type = ? AND day >= ? AND day <= ? ORDER BY startTime, uuid",
+        sql: """
+          \(Self.sampleSelect(for: type))
+          WHERE sample.type = ? AND sample.day >= ? AND sample.day <= ? ORDER BY sample.startTime, sample.uuid
+          """,
         arguments: [type.rawValue, fromDay.description, toDay.description]
       ).map(Self.sample(from:))
+    }
+  }
+
+  /// Workouts read the sample columns plus their totals; every other type keeps the plain select, so it pays nothing for the side table.
+  private static func sampleSelect(for type: HealthType) -> String {
+    type == .workouts ? sampleWithTotalsSelect : "SELECT sample.* FROM sample"
+  }
+
+  private static let sampleWithTotalsSelect = """
+    SELECT sample.*, workout.durationSeconds, workout.activeEnergyJoules, workout.distanceMetres,
+        workout.heartRateAverage, workout.heartRateMaximum
+    FROM sample LEFT JOIN workout USING (uuid)
+    """
+
+  /// The day's workouts with their totals, ordered by start time then UUID.
+  public func workouts(day: DayKey) throws -> [HealthSample] {
+    try samples(type: .workouts, fromDay: day, toDay: day)
+  }
+
+  /// Every stored workout starting in the half-open interval, with its stored day and totals. Same predicate as `sampleUUIDs`, so a workout whose recorded zone puts it on another date than the window's is still found.
+  public func workoutTotals(startingIn interval: DateInterval) throws -> [UUID: StoredWorkout] {
+    try dbQueue.read { db in
+      let rows = try Row.fetchAll(
+        db,
+        sql: """
+          \(Self.sampleWithTotalsSelect)
+          WHERE sample.type = ? AND sample.startTime >= ? AND sample.startTime < ?
+          """,
+        arguments: [
+          HealthType.workouts.rawValue, interval.start.timeIntervalSince1970, interval.end.timeIntervalSince1970,
+        ])
+      var found: [UUID: StoredWorkout] = [:]
+      for row in rows {
+        let sample = try Self.sample(from: row)
+        let dayText: String = row["day"]
+        guard let totals = sample.workout, let storedDay = DayKey(dayText) else {
+          throw LocalStoreError.corruptRow("workout \(sample.uuid.uuidString)")
+        }
+        found[sample.uuid] = StoredWorkout(day: storedDay, totals: totals)
+      }
+      return found
     }
   }
 
@@ -495,6 +578,20 @@ public final class LocalStore: Sendable {
     let metadata = try JSONDecoder().decode([String: String].self, from: Data(metadataText.utf8))
     let startTime: Double = row["startTime"]
     let endTime: Double = row["endTime"]
+    var workout: WorkoutTotals?
+    // Only the workout reads join the totals columns; the plain reads carry none, so their workout stays nil.
+    if row.hasColumn("durationSeconds") {
+      let duration: Double? = row["durationSeconds"]
+      if let duration {
+        if type == .workouts {
+          workout = WorkoutTotals(
+            duration: duration, activeEnergy: row["activeEnergyJoules"], distance: row["distanceMetres"],
+            heartRateAverage: row["heartRateAverage"], heartRateMaximum: row["heartRateMaximum"])
+        }
+      } else if type == .workouts {
+        throw LocalStoreError.corruptRow("sample \(uuidText) has no workout totals")
+      }
+    }
     return HealthSample(
       uuid: uuid,
       type: type,
@@ -504,8 +601,20 @@ public final class LocalStore: Sendable {
       source: row["source"],
       device: row["device"],
       metadata: metadata,
-      timeZoneIdentifier: row["zone"]
+      timeZoneIdentifier: row["zone"],
+      workout: workout
     )
   }
 }
 // swiftlint:enable type_body_length
+
+/// A stored workout's day (the one its sample row was given on first import) and its totals.
+public struct StoredWorkout: Equatable, Sendable {
+  public let day: DayKey
+  public let totals: WorkoutTotals
+
+  public init(day: DayKey, totals: WorkoutTotals) {
+    self.day = day
+    self.totals = totals
+  }
+}

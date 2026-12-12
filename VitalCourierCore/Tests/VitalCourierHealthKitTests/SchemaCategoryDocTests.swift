@@ -52,6 +52,19 @@ import VitalCourierCore
     }
   }
 
+  @Test func workoutNamesInSection6MatchTheFixture() throws {
+    let section = try Self.sectionSix(try Self.schemaDocument())
+    let lines = section.filter { $0.hasPrefix("Workouts:") }
+    #expect(lines.count == 1, "section 6 has \(lines.count) lines labelled Workouts:, expected 1")
+    let documented = Set(lines.flatMap { $0.matches(of: /`([^`]+)`/).map { String($0.output.1) } })
+    let expected = Set(workoutActivityFixture.compactMap(\.name))
+    #expect(expected.count == 84)
+    #expect(
+      documented == expected,
+      "Workouts: is missing \(expected.subtracting(documented).sorted()) and has extra \(documented.subtracting(expected).sorted())"
+    )
+  }
+
   /// The one fallback pattern section 6 may document besides the catalog names.
   static let unknownFallbackToken = "unknown(<n>)"
 
@@ -66,6 +79,7 @@ import VitalCourierCore
       "section 6 no longer documents \(Self.unknownFallbackToken)")
 
     let allowed = Set(Self.categoryTypes.flatMap { Self.catalog($0).map(\.name) })
+      .union(workoutActivityFixture.compactMap(\.name))
       .union([Self.unknownFallbackToken])
       .union(Self.proseTokens)
     for token in tokens {

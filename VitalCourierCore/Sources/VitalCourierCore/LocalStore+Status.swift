@@ -114,6 +114,18 @@ extension LocalStore {
     .sorted { $0.caseInsensitiveCompare($1) == .orderedAscending }
   }
 
+  /// Every workout source seen locally, for the Settings workout-source list. Names are never normalized; names that differ only in case are ordered by plain `<` so the order is stable.
+  public func workoutSourceNames() throws -> [String] {
+    try dbQueue.read { db in
+      try String.fetchAll(
+        db, sql: "SELECT DISTINCT source FROM sample WHERE type = ?", arguments: [HealthType.workouts.rawValue])
+    }
+    .sorted {
+      let order = $0.caseInsensitiveCompare($1)
+      return order == .orderedSame ? $0 < $1 : order == .orderedAscending
+    }
+  }
+
   static func latestRunSkippingAppEvents(_ db: Database) throws -> RunRecord? {
     try Row.fetchOne(
       db, sql: "SELECT * FROM runRecord WHERE triggerName <> ? ORDER BY startedAt DESC, id DESC LIMIT 1",

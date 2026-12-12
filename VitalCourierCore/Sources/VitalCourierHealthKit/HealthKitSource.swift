@@ -178,10 +178,12 @@ public final class HealthKitSource: HealthSource {
       value = .quantity(try HealthKitMapping.storedValue(quantitySample.quantity, for: type))
     case let categorySample as HKCategorySample:
       value = .category(HealthKitMapping.categoryValueName(rawValue: categorySample.value, for: type))
+    case let workout as HKWorkout:
+      value = .category(HealthKitMapping.workoutActivityName(rawValue: workout.workoutActivityType.rawValue))
     default:
       throw HealthKitMappingError.unexpectedSampleClass(String(describing: Swift.type(of: sample)))
     }
-    return HealthKitMapping.makeSample(
+    var healthSample = HealthKitMapping.makeSample(
       uuid: sample.uuid,
       type: type,
       start: sample.startDate,
@@ -190,6 +192,48 @@ public final class HealthKitSource: HealthSource {
       sourceName: sample.sourceRevision.source.name,
       deviceName: sample.device?.name,
       metadata: sample.metadata
+    )
+    if let workout = sample as? HKWorkout {
+      var sumQuantities: [HKQuantityTypeIdentifier: HKQuantity] = [:]
+      for identifier in HealthKitMapping.workoutDistanceIdentifiers {
+        if let quantity = workout.allStatistics[HKQuantityType(identifier)]?.sumQuantity() {
+          sumQuantities[identifier] = quantity
+        }
+      }
+      healthSample.workout = workoutTotals(
+        duration: workout.duration,
+        sumQuantities: sumQuantities,
+        activeEnergy: workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity(),
+        heartRateAverage: workout.statistics(for: HKQuantityType(.heartRate))?.averageQuantity(),
+        heartRateMaximum: workout.statistics(for: HKQuantityType(.heartRate))?.maximumQuantity()
+      )
+    }
+    return healthSample
+  }
+
+  /// A workout's totals in SI units. Only the allowlisted distance types count, and every quantity is unit-checked first, since `doubleValue(for:)` raises an Objective-C exception on an incompatible unit. Pure, because `HKStatistics` can't be built in a test.
+  static func workoutTotals(
+    duration: TimeInterval,
+    sumQuantities: [HKQuantityTypeIdentifier: HKQuantity],
+    activeEnergy: HKQuantity?,
+    heartRateAverage: HKQuantity?,
+    heartRateMaximum: HKQuantity?
+  ) -> WorkoutTotals {
+    let metres = HealthKitMapping.workoutDistanceIdentifiers.compactMap { identifier -> Double? in
+      guard let quantity = sumQuantities[identifier], quantity.is(compatibleWith: .meter()) else { return nil }
+      return quantity.doubleValue(for: .meter())
+    }
+    let heartRateUnit = HKUnit.count().unitDivided(by: .second())
+    func value(_ quantity: HKQuantity?, in unit: HKUnit) -> Double? {
+      guard let quantity, quantity.is(compatibleWith: unit) else { return nil }
+      return quantity.doubleValue(for: unit)
+    }
+    return WorkoutTotals(
+      duration: duration,
+      activeEnergy: value(activeEnergy, in: .joule()),
+      distance: metres.isEmpty ? nil : metres.reduce(0, +),
+      heartRateAverage: value(heartRateAverage, in: heartRateUnit),
+      heartRateMaximum: value(heartRateMaximum, in: heartRateUnit)
     )
   }
 }

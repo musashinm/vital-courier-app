@@ -6,6 +6,12 @@ public enum CSVWriterError: Error, Equatable {
 
 public enum CSVWriter {
   static let header = "uuid,start,end,value,unit,source,device,metadata"
+  /// The `workouts` folder appends five columns; a column added at the end is not a breaking change (SCHEMA.md §1).
+  static let workoutHeader = header + ",duration,activeEnergy,distance,heartRateAverage,heartRateMaximum"
+
+  static func header(for type: HealthType) -> String {
+    type == .workouts ? workoutHeader : header
+  }
 
   /// One month of one type: a header and a row per sample, sorted like the JSON. RFC 4180 quoting, LF line endings, UTF-8 without a byte order mark.
   public static func monthFile(type: HealthType, samples: [HealthSample], timeZone: TimeZone) throws -> Data {
@@ -13,9 +19,10 @@ public enum CSVWriter {
     var formatters = JSONWriter.FormatterCache()
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    let fileHeader = header(for: type)
     var file = Data()
-    file.reserveCapacity((header.utf8.count + 1) + ordered.count * estimatedRowBytes)
-    file.append(contentsOf: header.utf8)
+    file.reserveCapacity((fileHeader.utf8.count + 1) + ordered.count * estimatedRowBytes)
+    file.append(contentsOf: fileHeader.utf8)
     file.append(newline)
     for sample in ordered {
       try autoreleasepool {
@@ -23,7 +30,7 @@ public enum CSVWriter {
         guard let metadata = String(bytes: try encoder.encode(sample.metadata), encoding: .utf8) else {
           throw CSVWriterError.metadataIsNotUTF8
         }
-        let cells = [
+        var cells = [
           sample.uuid.uuidString,
           formatters.string(from: sample.start, in: sampleZone, fractionalSeconds: true),
           formatters.string(from: sample.end, in: sampleZone, fractionalSeconds: true),
@@ -33,6 +40,7 @@ public enum CSVWriter {
           sample.device.map(withoutFormulaRisk) ?? "",
           metadata,
         ]
+        if type == .workouts { cells.append(contentsOf: workoutCells(sample.workout)) }
         file.append(contentsOf: cells.map(escaped).joined(separator: ",").utf8)
         file.append(newline)
       }
@@ -43,6 +51,18 @@ public enum CSVWriter {
   /// A UUID, two timestamps, a number, a unit and a short source and metadata come to about this many bytes.
   private static let estimatedRowBytes = 160
   private static let newline = UInt8(ascii: "\n")
+
+  /// Duration, active energy, distance, average and maximum heart rate. An empty cell is null.
+  private static func workoutCells(_ totals: WorkoutTotals?) -> [String] {
+    guard let totals else { return Array(repeating: "", count: 5) }
+    return [
+      totals.duration.description,
+      totals.activeEnergy?.description ?? "",
+      totals.distance?.description ?? "",
+      totals.heartRateAverage?.description ?? "",
+      totals.heartRateMaximum?.description ?? "",
+    ]
+  }
 
   private static func valueText(_ value: SampleValue) -> String {
     switch value {

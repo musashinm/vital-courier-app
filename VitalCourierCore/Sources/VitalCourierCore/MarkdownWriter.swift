@@ -70,13 +70,17 @@ public struct DailySummary: Equatable, Sendable {
   public var menstrualFlow: String?
   public var periodStart = false
   public var spotting = false
+  /// The day's kept workouts, in start order (Workouts Spec, Duplicates). The note's three workout keys and its body come from this list.
+  public var workouts: [WorkoutNoteEntry] = []
 
   public init(day: DayKey) {
     self.day = day
   }
 
-  public init(day: DayKey, values: [HealthType: DailyValue], cycle: CycleDay? = nil) {
+  public init(day: DayKey, values: [HealthType: DailyValue], cycle: CycleDay? = nil, workouts: [WorkoutNoteEntry] = [])
+  {
     self.day = day
+    self.workouts = workouts
     steps = values[.steps]?.value
     exerciseMinutes = values[.exerciseMinutes]?.value
     activeEnergyKcal = values[.activeEnergy]?.value
@@ -164,6 +168,9 @@ public enum MarkdownWriter {
     "vc_distance_km",
     "vc_cycling_km",
     "vc_swimming_m",
+    "vc_workouts",
+    "vc_workout_minutes",
+    "vc_workout_kcal",
     "vc_resting_energy_kcal",
     "vc_flights_climbed",
     "vc_stand_minutes",
@@ -218,6 +225,7 @@ public enum MarkdownWriter {
       lines.append("vc_active_energy_kcal: \(noDecimals(kilocalories))")
     }
     appendDistanceLines(for: summary, to: &lines)
+    appendWorkoutLines(for: summary, to: &lines)
     if let kilocalories = summary.restingEnergyKcal {
       lines.append("vc_resting_energy_kcal: \(noDecimals(kilocalories))")
     }
@@ -257,6 +265,7 @@ public enum MarkdownWriter {
     if summary.spotting { lines.append("vc_spotting: true") }
     lines.append("vc_schema: \(ExportSchema.version)")
     lines.append("---")
+    appendWorkoutBody(for: summary, to: &lines)
     return Data((lines.joined(separator: "\n") + "\n").utf8)
   }
 

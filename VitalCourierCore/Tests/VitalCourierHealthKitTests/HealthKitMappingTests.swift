@@ -15,7 +15,10 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.sampleType(for: .restingHeartRate) == HKQuantityType(.restingHeartRate))
     #expect(HealthKitMapping.sampleType(for: .sleep) == HKCategoryType(.sleepAnalysis))
     #expect(HealthKitMapping.sampleType(for: .weight) == HKQuantityType(.bodyMass))
-    #expect(HealthKitMapping.readTypes.count == 30)
+    #expect(HealthKitMapping.readTypes.count == 37)
+    #expect(HealthKitMapping.readTypes.contains(HKObjectType.workoutType()))
+    #expect(HealthKitMapping.workoutDistanceReadTypes.count == 6)
+    #expect(HealthKitMapping.workoutDistanceReadTypes.isSubset(of: HealthKitMapping.readTypes))
   }
 
   @Test func samplesAreStoredInSIUnits() throws {
@@ -111,8 +114,8 @@ private func date(_ iso: String) -> Date {
   @Test func cycleTypesMapToTheirHealthKitTypes() {
     #expect(HealthKitMapping.sampleType(for: .menstrualFlow) == HKCategoryType(.menstrualFlow))
     #expect(HealthKitMapping.sampleType(for: .spotting) == HKCategoryType(.intermenstrualBleeding))
-    #expect(HealthKitMapping.readTypes.count == 30)
-    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 32)
+    #expect(HealthKitMapping.readTypes.count == 37)
+    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 39)
     #expect(HealthKitMapping.storedUnit(for: .menstrualFlow) == nil)
     #expect(HealthKitMapping.statisticUnit(for: .spotting) == nil)
   }
@@ -532,5 +535,45 @@ private func date(_ iso: String) -> Date {
     #expect(
       HealthKitMapping.stringMetadata([HKMetadataKeyMenstrualCycleStart: NSNumber(value: true)])[
         HKMetadataKeyMenstrualCycleStart] == "1")
+  }
+
+  @Test func everyActivityRawValueHasTheExpectedName() {
+    #expect(workoutActivityFixture.count == 86)
+    for entry in workoutActivityFixture {
+      #expect(
+        HealthKitMapping.workoutActivityName(rawValue: entry.rawValue) == (entry.name ?? "unknown(\(entry.rawValue))"))
+    }
+    #expect(workoutActivityFixture.filter { $0.name != nil }.count == 84)
+    #expect(HealthKitMapping.workoutActivityName(rawValue: 9999) == "unknown(9999)")
+    #expect(HealthKitMapping.workoutActivityName(rawValue: 14) == "dance")
+    #expect(HealthKitMapping.workoutActivityName(rawValue: 15) == "danceInspiredTraining")
+    #expect(HealthKitMapping.workoutActivityName(rawValue: 30) == "mixedMetabolicCardioTraining")
+    #expect(Set(HealthKitMapping.workoutActivityCatalog.map(\.name)).count == 84)
+  }
+
+  @Test func workoutsMapToTheWorkoutType() {
+    #expect(HealthKitMapping.sampleType(for: .workouts) == HKObjectType.workoutType())
+    #expect(HealthKitMapping.storedUnit(for: .workouts) == nil)
+    #expect(HealthKitMapping.statisticUnit(for: .workouts) == nil)
+  }
+
+  @Test func workoutsBringTheSixDistanceTypes() {
+    let readTypes = HealthKitMapping.readTypes(for: [.workouts])
+    #expect(readTypes.count == 7)
+    #expect(readTypes.contains(HKObjectType.workoutType()))
+    for identifier: HKQuantityTypeIdentifier in [
+      .distanceRowing, .distancePaddleSports, .distanceSkatingSports, .distanceDownhillSnowSports,
+      .distanceCrossCountrySkiing, .distanceWheelchair,
+    ] {
+      #expect(readTypes.contains(HKQuantityType(identifier)))
+    }
+    #expect(HealthKitMapping.readTypes(for: [.steps]).count == 1)
+    let expectedTotalsIdentifiers: Set<HKQuantityTypeIdentifier> = [
+      .distanceWalkingRunning, .distanceCycling, .distanceSwimming,
+      .distanceRowing, .distancePaddleSports, .distanceSkatingSports,
+      .distanceDownhillSnowSports, .distanceCrossCountrySkiing, .distanceWheelchair,
+    ]
+    #expect(HealthKitMapping.workoutDistanceIdentifiers.count == 9)
+    #expect(Set(HealthKitMapping.workoutDistanceIdentifiers) == expectedTotalsIdentifiers)
   }
 }

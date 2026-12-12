@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Testing
 
 @testable import VitalCourierCore
@@ -502,5 +503,147 @@ import Testing
 
     // Stored zone UTC keeps the sample on the 28th only; Sao Paulo, the statistics zone, adds the 27th.
     #expect(try dirtyDays(store, type: .respiratoryRate) == [day("2026-09-27"), day("2026-09-28")])
+  }
+
+  private func makeWorkout(
+    start: String = "2026-12-05T10:00:00Z", end: String = "2026-12-05T10:45:00Z", zone: String? = nil,
+    uuid: UUID = UUID(), activeEnergy: Double? = 2_142_208
+  ) -> HealthSample {
+    makeSample(
+      type: .workouts, start: start, end: end, value: .category("running"), zone: zone, uuid: uuid,
+      workout: WorkoutTotals(
+        duration: 2722.5, activeEnergy: activeEnergy, distance: 8210.4, heartRateAverage: 2.5333,
+        heartRateMaximum: 2.85))
+  }
+
+  private func rowCounts(_ store: LocalStore) throws -> (sample: Int, workout: Int) {
+    try store.dbQueue.read { db in
+      (
+        try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sample") ?? -1,
+        try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM workout") ?? -1
+      )
+    }
+  }
+
+  @Test func aWorkoutSampleStoresItsTotals() throws {
+    let store = try LocalStore.inMemory()
+    let workout = makeWorkout()
+    try store.applyChanges(HealthChanges(added: [workout]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    #expect(try store.samples(type: .workouts, month: "2026-12").map(\.workout) == [workout.workout])
+    #expect(try store.workouts(day: day("2026-12-05")).map(\.uuid) == [workout.uuid])
+    #expect(try store.workouts(day: day("2026-12-05")).first?.workout == workout.workout)
+  }
+
+  @Test func reAddingAWorkoutReplacesItsTotals() throws {
+    let store = try LocalStore.inMemory()
+    let uuid = UUID()
+    try store.applyChanges(
+      HealthChanges(added: [makeWorkout(uuid: uuid)]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.applyChanges(
+      HealthChanges(added: [makeWorkout(uuid: uuid, activeEnergy: 5)]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    #expect(try store.samples(type: .workouts, month: "2026-12").first?.workout?.activeEnergy == 5)
+    let counts = try rowCounts(store)
+    #expect(counts.sample == 1)
+    #expect(counts.workout == 1)
+  }
+
+  @Test func deletingAWorkoutRemovesBothRows() throws {
+    let store = try LocalStore.inMemory()
+    let workout = makeWorkout()
+    try store.applyChanges(HealthChanges(added: [workout]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.clearDirty(type: .workouts, day: day("2026-12-05"))
+
+    try store.applyChanges(HealthChanges(deletedUUIDs: [workout.uuid]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    let counts = try rowCounts(store)
+    #expect(counts.sample == 0)
+    #expect(counts.workout == 0)
+    #expect(try store.dirtyEntries().map(\.day) == [day("2026-12-05")])
+  }
+
+  @Test func aWorkoutAcrossMidnightDirtiesOnlyItsStartDay() throws {
+    let store = try LocalStore.inMemory()
+    // 23:40 to 00:20 Sao Paulo time.
+    let workout = makeWorkout(start: "2026-12-06T02:40:00Z", end: "2026-12-06T03:20:00Z")
+    try store.applyChanges(HealthChanges(added: [workout]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    #expect(try store.dirtyEntries().map(\.day) == [day("2026-12-05")])
+  }
+
+  @Test func aWorkoutRowWithoutTotalsIsCorrupt() throws {
+    let store = try LocalStore.inMemory()
+    try store.dbQueue.write { db in
+      try db.execute(
+        sql: """
+          INSERT INTO sample (uuid, type, startTime, endTime, valueNumber, valueText, source, device, metadata, zone, day, month)
+          VALUES ('22222222-2222-2222-2222-222222222222', 'workouts', 100, 200, NULL, 'running', 'Watch', NULL, '{}', 'America/Sao_Paulo', '2026-12-05', '2026-12')
+          """)
+    }
+
+    #expect(throws: LocalStoreError.self) { try store.samples(type: .workouts, month: "2026-12") }
+  }
+
+  @Test func aWorkoutWithoutTotalsIsRejectedAndRollsBackTheWholeBatch() throws {
+    let store = try LocalStore.inMemory()
+    let valid = makeWorkout()
+    let withoutTotals = makeSample(
+      type: .workouts, start: "2026-12-05T11:00:00Z", end: "2026-12-05T11:45:00Z", value: .category("running"))
+
+    #expect(throws: LocalStoreError.corruptRow("workout \(withoutTotals.uuid.uuidString) has no totals")) {
+      try store.applyChanges(
+        HealthChanges(added: [valid, withoutTotals]), for: .workouts, fallbackTimeZone: saoPaulo)
+    }
+    let counts = try rowCounts(store)
+    #expect(counts.sample == 0)
+    #expect(counts.workout == 0)
+    #expect(try store.dirtyEntries().isEmpty)
+  }
+
+  @Test func aNonWorkoutSampleCarryingTotalsWritesNoWorkoutRow() throws {
+    let store = try LocalStore.inMemory()
+    let steps = makeSample(start: "2026-12-05T10:00:00Z", workout: WorkoutTotals(duration: 60))
+    try store.applyChanges(HealthChanges(added: [steps]), for: .steps, fallbackTimeZone: saoPaulo)
+
+    let counts = try rowCounts(store)
+    #expect(counts.sample == 1)
+    #expect(counts.workout == 0)
+  }
+
+  @Test func otherTypesReadBackWithoutTotals() throws {
+    let store = try LocalStore.inMemory()
+    try store.applyChanges(
+      HealthChanges(added: [makeSample(start: "2026-09-27T12:00:00Z")]), for: .steps, fallbackTimeZone: saoPaulo)
+
+    #expect(try store.samples(type: .steps, month: "2026-09").map(\.workout) == [nil])
+  }
+
+  @Test func nonWorkoutReadsStillReturnTheirSamplesAlongsideStoredWorkouts() throws {
+    let store = try LocalStore.inMemory()
+    let steps = makeSample(start: "2026-12-05T10:00:00Z")
+    try store.applyChanges(HealthChanges(added: [steps]), for: .steps, fallbackTimeZone: saoPaulo)
+    try store.applyChanges(HealthChanges(added: [makeWorkout()]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    let byMonth = try store.samples(type: .steps, month: "2026-12")
+    let byDay = try store.samples(type: .steps, fromDay: day("2026-12-05"), toDay: day("2026-12-05"))
+    #expect(byMonth.map(\.uuid) == [steps.uuid])
+    #expect(byDay.map(\.uuid) == [steps.uuid])
+    #expect(byMonth.first?.workout == nil)
+    #expect(byDay.first?.workout == nil)
+  }
+
+  @Test func workoutTotalsUseTheStartTimeWindow() throws {
+    let store = try LocalStore.inMemory()
+    let tokyo = TimeZone(identifier: "Asia/Tokyo")!
+    let workout = makeWorkout(start: "2026-09-29T16:00:00Z", end: "2026-09-29T16:45:00Z", zone: "Asia/Tokyo")
+    try store.applyChanges(HealthChanges(added: [workout]), for: .workouts, fallbackTimeZone: tokyo)
+
+    let inside = try store.workoutTotals(
+      startingIn: DateInterval(start: date("2026-09-29T00:00:00Z"), end: date("2026-09-30T00:00:00Z")))
+    #expect(inside == [workout.uuid: StoredWorkout(day: day("2026-09-30"), totals: workout.workout!)])
+    let before = try store.workoutTotals(
+      startingIn: DateInterval(start: date("2026-09-29T00:00:00Z"), end: date("2026-09-29T16:00:00Z")))
+    #expect(before.isEmpty)
   }
 }

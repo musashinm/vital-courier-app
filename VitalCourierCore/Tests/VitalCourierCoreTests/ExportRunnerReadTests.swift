@@ -396,7 +396,7 @@ import Testing
     var errors: [String] = []
 
     let finished = await runner.dailyValuesStep(
-      types: [.steps], readable: [.steps], zone: saoPaulo, errors: &errors)
+      types: [.steps], readable: [.steps], zone: saoPaulo, preferredWorkoutSource: nil, errors: &errors)
 
     #expect(finished == false)
     #expect(errors.isEmpty)
@@ -1261,5 +1261,132 @@ import Testing
 
     #expect(outcome.readOutcome == .failed)
     #expect(try lastRecord(store).changedTypes == [.steps])
+  }
+
+  private func dayWorkout(_ source: String, _ start: String, _ end: String, device: String) -> HealthSample {
+    makeSample(
+      type: .workouts, start: start, end: end, value: .category("running"), source: source, device: device,
+      workout: WorkoutTotals(duration: 1800))
+  }
+
+  @Test func theWorkoutDailyValueIsTheKeptCount() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let watch = dayWorkout("Watch", "2026-09-27T12:00:00Z", "2026-09-27T12:45:00Z", device: "Apple Watch")
+    let strava = dayWorkout("Strava", "2026-09-27T12:02:00Z", "2026-09-27T12:48:00Z", device: "iPhone")
+    let evening = dayWorkout("Watch", "2026-09-27T22:00:00Z", "2026-09-27T22:30:00Z", device: "Apple Watch")
+    await health.queue(HealthChanges(added: [watch, strava, evening]), for: .workouts)
+
+    _ = await makeRunner(store: store, health: health).run(
+      trigger: .observerWake, options: .forTrigger(.observerWake)
+    ) {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.workouts] == DailyValue(value: 2))
+  }
+
+  @Test func aDayWithoutWorkoutsHasNoWorkoutValue() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let only = dayWorkout("Watch", "2026-09-27T12:00:00Z", "2026-09-27T12:45:00Z", device: "Apple Watch")
+    await health.queue(HealthChanges(added: [only]), for: .workouts)
+    let runner = makeRunner(store: store, health: health)
+    _ = await runner.run(trigger: .observerWake, options: .forTrigger(.observerWake)) {}
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.workouts] == DailyValue(value: 1))
+
+    await health.queue(HealthChanges(deletedUUIDs: [only.uuid]), for: .workouts)
+    _ = await runner.run(trigger: .observerWake, options: .forTrigger(.observerWake)) {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.workouts] == nil)
+  }
+
+  func makeWorkoutRunner(store: LocalStore, health: FakeHealthSource, runAt: Date? = nil) -> ExportRunner {
+    let fixedNow = runAt ?? now
+    return ExportRunner(
+      store: store, health: health, destination: { nil }, now: { fixedNow }, timeZone: { saoPaulo },
+      enabledTypes: { [.workouts] })
+  }
+
+  private func workout(
+    uuid: UUID, start: String, zone: String? = nil, activeEnergy: Double? = nil, distance: Double? = nil
+  ) -> HealthSample {
+    makeSample(
+      type: .workouts, start: start, end: nil, value: .category("running"), zone: zone, uuid: uuid,
+      workout: WorkoutTotals(duration: 1800, activeEnergy: activeEnergy, distance: distance))
+  }
+
+  @Test func verifyReplacesAWorkoutWhoseDistanceAloneChanged() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let uuid = UUID()
+    let first = workout(uuid: uuid, start: "2026-09-27T10:00:00Z", activeEnergy: 900_000)
+    try store.applyChanges(HealthChanges(added: [first]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.clearDirty(type: .workouts, day: day("2026-09-27"))
+    await health.setSamples(
+      [workout(uuid: uuid, start: "2026-09-27T10:00:00Z", activeEnergy: 900_000, distance: 2000)], for: .workouts)
+
+    _ = await makeWorkoutRunner(store: store, health: health).run(
+      trigger: .appOpen, options: .forTrigger(.appOpen)
+    ) {}
+
+    #expect(try store.samples(type: .workouts, month: "2026-09").first?.workout?.distance == 2000)
+    let entries = try store.dirtyEntries()
+    #expect(entries.map(\.type) == [.workouts])
+    #expect(entries.map(\.day) == [day("2026-09-27")])
+  }
+
+  @Test func verifyReplacesChangedWorkoutTotals() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let uuid = UUID()
+    let first = workout(uuid: uuid, start: "2026-09-27T10:00:00Z")
+    try store.applyChanges(HealthChanges(added: [first]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.clearDirty(type: .workouts, day: day("2026-09-27"))
+    await health.setSamples([workout(uuid: uuid, start: "2026-09-27T10:00:00Z", activeEnergy: 900_000)], for: .workouts)
+
+    _ = await makeWorkoutRunner(store: store, health: health).run(
+      trigger: .appOpen, options: .forTrigger(.appOpen)
+    ) {}
+
+    #expect(try store.samples(type: .workouts, month: "2026-09").first?.workout?.activeEnergy == 900_000)
+    let entries = try store.dirtyEntries()
+    #expect(entries.map(\.type) == [.workouts])
+    #expect(entries.map(\.day) == [day("2026-09-27")])
+  }
+
+  @Test func verifyLeavesUnchangedWorkoutTotalsAlone() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let uuid = UUID()
+    let same = workout(uuid: uuid, start: "2026-09-27T10:00:00Z", activeEnergy: 900_000)
+    try store.applyChanges(HealthChanges(added: [same]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.clearDirty(type: .workouts, day: day("2026-09-27"))
+    await health.setSamples([same], for: .workouts)
+
+    _ = await makeWorkoutRunner(store: store, health: health).run(
+      trigger: .appOpen, options: .forTrigger(.appOpen)
+    ) {}
+
+    #expect(try store.dirtyEntries().isEmpty)
+  }
+
+  @Test func verifyFindsAWorkoutWhoseStoredDayDiffersFromTheRunZone() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let uuid = UUID()
+    // 01:00 on 2026-10-01 in Tokyo, still 13:00 on 2026-09-30 in Sao Paulo. The run is at 22:00 on the 30th in Sao Paulo,
+    // so the stored day (October 1) is outside the Sao Paulo date range while the start time is inside the window.
+    let stored = workout(uuid: uuid, start: "2026-09-30T16:00:00Z", zone: "Asia/Tokyo")
+    try store.applyChanges(HealthChanges(added: [stored]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.clearDirty(type: .workouts, day: day("2026-10-01"))
+    await health.setSamples(
+      [workout(uuid: uuid, start: "2026-09-30T16:00:00Z", zone: "Asia/Tokyo", activeEnergy: 700_000)], for: .workouts)
+
+    _ = await makeWorkoutRunner(store: store, health: health, runAt: date("2026-10-01T01:00:00Z")).run(
+      trigger: .appOpen, options: .forTrigger(.appOpen)
+    ) {}
+
+    #expect(try store.samples(type: .workouts, month: "2026-10").first?.workout?.activeEnergy == 700_000)
+    let entries = try store.dirtyEntries()
+    #expect(entries.map(\.day) == [day("2026-10-01")])
   }
 }

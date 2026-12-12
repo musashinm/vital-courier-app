@@ -23,7 +23,8 @@ func makeSample(
   device: String? = "iPhone",
   zone: String? = nil,
   metadata: [String: String] = [:],
-  uuid: UUID = UUID()
+  uuid: UUID = UUID(),
+  workout: WorkoutTotals? = nil
 ) -> HealthSample {
   HealthSample(
     uuid: uuid,
@@ -34,7 +35,8 @@ func makeSample(
     source: source,
     device: device,
     metadata: metadata,
-    timeZoneIdentifier: zone
+    timeZoneIdentifier: zone,
+    workout: workout
   )
 }
 

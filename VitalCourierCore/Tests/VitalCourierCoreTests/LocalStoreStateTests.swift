@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Testing
 
 @testable import VitalCourierCore
@@ -200,6 +201,75 @@ import Testing
     #expect(try store.sleepSourcePreference() == nil)
   }
 
+  @Test func workoutSourcePreferenceRoundTrips() throws {
+    let store = try LocalStore.inMemory()
+    #expect(try store.workoutSourcePreference() == nil)
+    try store.setWorkoutSourcePreference("Strava")
+    #expect(try store.workoutSourcePreference() == "Strava")
+    try store.setWorkoutSourcePreference(nil)
+    #expect(try store.workoutSourcePreference() == nil)
+    let rows = try store.dbQueue.read { db in
+      try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM setting WHERE settingKey = 'workoutSourcePreference'")
+    }
+    #expect(rows == 0)
+  }
+
+  private func storeWithWorkoutsOnTwoDaysAndASleepNight() throws -> LocalStore {
+    let store = try LocalStore.inMemory()
+    let workoutOne = makeSample(
+      type: .workouts, start: "2026-12-09T10:00:00Z", end: "2026-12-09T11:00:00Z", value: .category("running"),
+      workout: WorkoutTotals(duration: 3600))
+    let workoutTwo = makeSample(
+      type: .workouts, start: "2026-12-10T10:00:00Z", end: "2026-12-10T11:00:00Z", value: .category("cycling"),
+      workout: WorkoutTotals(duration: 3600))
+    try store.applyChanges(HealthChanges(added: [workoutOne, workoutTwo]), for: .workouts, fallbackTimeZone: saoPaulo)
+    let night = makeSample(
+      type: .sleep, start: "2026-12-10T02:00:00Z", end: "2026-12-10T09:00:00Z", value: .category("asleepCore"),
+      source: "Apple Watch")
+    try store.applyChanges(HealthChanges(added: [night]), for: .sleep, fallbackTimeZone: saoPaulo)
+    for entry in try store.dirtyEntries() { try store.clearDirty(type: entry.type, day: entry.day) }
+    return store
+  }
+
+  /// Marks 2026-12-09 fresh and leaves 2026-12-10 without any mark, so a change has to turn a fresh mark stale and add a missing one.
+  private func makeOneWorkoutDayFresh(_ store: LocalStore) throws {
+    for entry in try store.dirtyEntries() { try store.clearDirty(type: entry.type, day: entry.day) }
+    try store.saveDailyValue(DailyValue(value: 1), type: .workouts, day: day("2026-12-09"))
+    #expect(try store.dirtyEntries() == [DirtyEntry(type: .workouts, day: day("2026-12-09"), fresh: true)])
+  }
+
+  @Test func changingTheWorkoutSourceDirtiesEveryWorkoutDayAndNoSleepDay() throws {
+    let store = try storeWithWorkoutsOnTwoDaysAndASleepNight()
+    try makeOneWorkoutDayFresh(store)
+    try store.setWorkoutSourcePreference("Strava")
+    #expect(
+      Set(try store.dirtyEntries()) == [
+        DirtyEntry(type: .workouts, day: day("2026-12-09"), fresh: false),
+        DirtyEntry(type: .workouts, day: day("2026-12-10"), fresh: false),
+      ])
+  }
+
+  @Test func returningToAutomaticDirtiesEveryWorkoutDay() throws {
+    let store = try storeWithWorkoutsOnTwoDaysAndASleepNight()
+    try store.setWorkoutSourcePreference("Strava")
+    try makeOneWorkoutDayFresh(store)
+    try store.setWorkoutSourcePreference(nil)
+    #expect(try store.workoutSourcePreference() == nil)
+    #expect(
+      Set(try store.dirtyEntries()) == [
+        DirtyEntry(type: .workouts, day: day("2026-12-09"), fresh: false),
+        DirtyEntry(type: .workouts, day: day("2026-12-10"), fresh: false),
+      ])
+  }
+
+  @Test func anUnchangedWorkoutSourceMarksNothing() throws {
+    let store = try storeWithWorkoutsOnTwoDaysAndASleepNight()
+    try store.setWorkoutSourcePreference("Strava")
+    for entry in try store.dirtyEntries() { try store.clearDirty(type: entry.type, day: entry.day) }
+    try store.setWorkoutSourcePreference("Strava")
+    #expect(try store.dirtyEntries().isEmpty)
+  }
+
   @Test func keepsRunHistoryNewestFirst() throws {
     let store = try LocalStore.inMemory()
     var older = RunRecord(
@@ -299,5 +369,61 @@ import Testing
 
     #expect(allCleared == false)
     #expect(Set(try store.dirtyEntries().map(\.type)) == [.steps, .weight])
+  }
+
+  @Test func v5WorkoutKeepsEveryEarlierRow() throws {
+    let dbQueue = try DatabaseQueue()
+    try LocalStore.migrator.migrate(dbQueue, upTo: "v4-runRecordTypes")
+    try dbQueue.write { db in
+      try db.execute(
+        sql: """
+          INSERT INTO sample (uuid, type, startTime, endTime, valueNumber, valueText, source, device, metadata, zone, day, month)
+          VALUES ('11111111-1111-1111-1111-111111111111', 'steps', 100, 200, 42, NULL, 'iPhone', NULL, '{}', 'America/Sao_Paulo', '2026-09-27', '2026-09');
+          INSERT INTO dailyValue (type, day, value) VALUES ('steps', '2026-09-27', 8412);
+          INSERT INTO runRecord (startedAt, triggerName, readOutcome, daysWritten, daysFailed, daysPending, errors, changedTypes)
+          VALUES (300, 'appOpen', 'read', 1, 0, 0, '[]', '["steps"]');
+          """)
+    }
+
+    try LocalStore.migrator.migrate(dbQueue)
+
+    let survived = try dbQueue.read { db in
+      (
+        sampleUUID: try String.fetchOne(db, sql: "SELECT uuid FROM sample"),
+        sampleValue: try Double.fetchOne(db, sql: "SELECT valueNumber FROM sample"),
+        dailyValue: try Double.fetchOne(db, sql: "SELECT value FROM dailyValue WHERE type = 'steps'"),
+        changedTypes: try String.fetchOne(db, sql: "SELECT changedTypes FROM runRecord"),
+        hasWorkoutTable: try db.tableExists("workout"),
+        workoutRows: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM workout")
+      )
+    }
+    #expect(survived.sampleUUID == "11111111-1111-1111-1111-111111111111")
+    #expect(survived.sampleValue == 42)
+    #expect(survived.dailyValue == 8412)
+    #expect(survived.changedTypes == "[\"steps\"]")
+    #expect(survived.hasWorkoutTable)
+    #expect(survived.workoutRows == 0)
+  }
+
+  @Test func clearLocalCopyEmptiesSampleAndWorkout() throws {
+    let store = try LocalStore.inMemory()
+    let totals = WorkoutTotals(duration: 1800, activeEnergy: 900_000)
+    let workout = makeSample(
+      type: .workouts, start: "2026-09-27T10:00:00Z", end: "2026-09-27T10:30:00Z", value: .category("running"),
+      workout: totals)
+    try store.applyChanges(HealthChanges(added: [workout]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    try store.clearLocalCopy()
+
+    let counts = try store.dbQueue.read { db in
+      (
+        try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sample"),
+        try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM workout")
+      )
+    }
+    #expect(counts.0 == 0)
+    #expect(counts.1 == 0)
+    try store.applyChanges(HealthChanges(added: [workout]), for: .workouts, fallbackTimeZone: saoPaulo)
+    #expect(try store.samples(type: .workouts, month: "2026-09").map(\.workout) == [totals])
   }
 }

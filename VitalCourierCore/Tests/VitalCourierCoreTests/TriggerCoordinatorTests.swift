@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 
-@testable import VitalCourierCore
+@_spi(Testing) @testable import VitalCourierCore
 
 /// Polls until `condition` holds, for at most two seconds, instead of spinning on `Task.yield()`.
 func waitUntil(_ condition: @escaping @Sendable () async -> Bool) async throws {

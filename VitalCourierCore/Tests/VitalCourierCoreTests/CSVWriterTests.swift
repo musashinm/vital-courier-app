@@ -149,4 +149,44 @@ import Testing
     #expect(
       ExportRunner.csvPath(type: .menstrualFlow, monthKey: "2026-09") == "Vital Courier/csv/menstrual-flow/2026-09.csv")
   }
+
+  @Test func workoutsUseTheThirteenColumnHeader() throws {
+    let workout = makeSample(
+      type: .workouts, start: "2026-12-10T10:12:40Z", end: "2026-12-10T10:50:00Z", value: .category("running"),
+      source: "Watch", device: nil,
+      workout: WorkoutTotals(
+        duration: 2722.5, activeEnergy: 2_142_208, distance: 5230.5, heartRateAverage: 2.5333, heartRateMaximum: 2.85))
+    let output = try lines([workout], type: .workouts)
+
+    #expect(
+      row(output, 0)
+        == "uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,heartRateAverage,heartRateMaximum"
+    )
+    #expect(row(output, 0) == CSVWriter.workoutHeader)
+    // A complete row: the populated distance cell sits between the energy and the heart rates.
+    #expect(
+      row(output, 1)
+        == "\(workout.uuid.uuidString),2026-12-10T07:12:40.000-03:00,2026-12-10T07:50:00.000-03:00,running,category,Watch,,{},2722.5,2142208.0,5230.5,2.5333,2.85"
+    )
+  }
+
+  @Test func aWorkoutWithoutDistanceLeavesItsCellEmpty() throws {
+    let workout = makeSample(
+      type: .workouts, start: "2026-12-10T10:12:40Z", end: "2026-12-10T10:50:00Z", value: .category("running"),
+      workout: WorkoutTotals(
+        duration: 2722.5, activeEnergy: 2_142_208, heartRateAverage: 2.5333, heartRateMaximum: 2.85))
+    let output = try lines([workout], type: .workouts)
+
+    #expect(row(output, 1).hasSuffix(",2722.5,2142208.0,,2.5333,2.85"))
+  }
+
+  @Test(arguments: HealthType.allCases.filter { $0 != .workouts })
+  func otherTypesKeepTheEightColumnHeader(type: HealthType) throws {
+    let output = try lines([], type: type)
+
+    #expect(row(output, 0) == "uuid,start,end,value,unit,source,device,metadata")
+    #expect(row(output, 0) == CSVWriter.header)
+    #expect(CSVWriter.header(for: type) == CSVWriter.header)
+    #expect(CSVWriter.header(for: .workouts) == CSVWriter.workoutHeader)
+  }
 }

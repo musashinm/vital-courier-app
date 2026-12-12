@@ -47,9 +47,9 @@ public actor TriggerCoordinator {
     self.afterDequeuedCancellationRecorded = afterDequeuedCancellationRecorded
   }
 
-  var pendingRequestCount: Int { queue.count }
+  @_spi(Testing) public var pendingRequestCount: Int { queue.count }
   /// Test seam: how many `exclusive` callers are registered and waiting for the coordinator to go idle.
-  var idleWaiterCount: Int { idleWaiters.count }
+  @_spi(Testing) public var idleWaiterCount: Int { idleWaiters.count }
 
   /// Throws `CancellationError` only when the caller's task is cancelled before its run starts (still queued, or taken into a batch that has not started); its `onReadCommitted` is then never called later. A request that started running always returns its outcome. Behind a maintenance run the request still queues for its own anchored read, but `onReadCommitted` is called on arrival (the observer handler must not wait for a Rebuild all).
   public func request(_ trigger: Trigger, onReadCommitted: @escaping @Sendable () -> Void = {}) async throws

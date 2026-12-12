@@ -34,8 +34,8 @@ extension ExportRunner {
     }
   }
 
-  // swiftlint:disable function_parameter_count - the run passes its once-read settings down
-  /// Runs after Verify. A run that can query Health goes month by month, newest first: daily values for the month, then its files, so a cut-short run leaves whole months written (spec, Write as it goes). A run that can't query Health writes everything in one pass.
+  // Runs after Verify. A run that can query Health goes month by month, newest first: daily values for the month, then its files, so a cut-short run leaves whole months written (spec, Write as it goes). A run that can't query Health writes everything in one pass.
+  // swiftlint:disable:next function_body_length function_parameter_count - long by design; the run passes its once-read settings down
   func exportStep(
     types: [HealthType], readable: [HealthType], zone: TimeZone, queriesHealth: Bool, writesStaleJSON: Bool,
     formats: Set<ExportFormat>, errors: inout [String]
@@ -52,6 +52,14 @@ extension ExportRunner {
     let allDaysCount = Set(entries.map(\.day)).count
     // Nothing to write (only a format without a writer is selected): the days stay dirty rather than clear with no files.
     if formats.isEmpty { return DayCounts(pending: allDaysCount) }
+    // Read once, so the count, the keys and the list of one run come from one selection. Falling back to Automatic could export the wrong workouts, so a failed read fails the days and leaves every mark for the next run.
+    let preferredWorkoutSource: String?
+    do {
+      preferredWorkoutSource = try store.workoutSourcePreference()
+    } catch {
+      errors.append("write: \(error)")
+      return DayCounts(failed: allDaysCount)
+    }
     let destination = destination()
     var readmeWritten = true
     if let destination {
@@ -76,7 +84,8 @@ extension ExportRunner {
       }
       if queriesHealth && !healthRefusedStatistics {
         let finished = await dailyValuesStep(
-          types: types, readable: readable, zone: zone, month: month, errors: &errors)
+          types: types, readable: readable, zone: zone, month: month,
+          preferredWorkoutSource: preferredWorkoutSource, errors: &errors)
         healthRefusedStatistics = !finished
       }
       guard let destination else {
@@ -85,15 +94,14 @@ extension ExportRunner {
       }
       let monthCounts = writeStep(
         types: types, zone: zone, month: month, writesStaleJSON: writesStaleJSON, formats: formats,
-        readmeWritten: readmeWritten, destination: destination, errors: &errors)
+        readmeWritten: readmeWritten, preferredWorkoutSource: preferredWorkoutSource, destination: destination,
+        errors: &errors)
       counts.written += monthCounts.written
       counts.failed += monthCounts.failed
       counts.pending += monthCounts.pending
     }
     return counts
   }
-
-  // swiftlint:enable function_parameter_count
 
   /// The dirty entries of the enabled types, optionally of one month (`YYYY-MM`) only.
   func dirtyEntries(of types: [HealthType], month: String?) throws -> [DirtyEntry] {
@@ -107,7 +115,8 @@ extension ExportRunner {
   /// Writes the files of the days in `month` (all days when nil) in the selected `formats` and clears the marks of the days it finished. A stale entry's month files (JSON and CSV) are written only when `writesStaleJSON` is set (Rebuild all). A format that is off writes nothing and counts as done.
   func writeStep(
     types: [HealthType], zone: TimeZone, month: String?, writesStaleJSON: Bool, formats: Set<ExportFormat>,
-    readmeWritten: Bool, destination: any ExportDestination, errors: inout [String]
+    readmeWritten: Bool, preferredWorkoutSource: String?, destination: any ExportDestination,
+    errors: inout [String]
   ) -> DayCounts {
     let entries: [DirtyEntry]
     do {
@@ -151,8 +160,11 @@ extension ExportRunner {
       if formats.contains(.markdown) {
         do {
           // Stored cycle keys are kept whatever the switch says, so a note doesn't change with when it was last rewritten.
+          let keptWorkouts = WorkoutDeduplicator.kept(
+            from: try store.workouts(day: day), preferredSource: preferredWorkoutSource)
           let summary = DailySummary(
-            day: day, values: try store.dailyValues(day: day), cycle: try store.cycleDay(day: day))
+            day: day, values: try store.dailyValues(day: day), cycle: try store.cycleDay(day: day),
+            workouts: keptWorkouts.compactMap { WorkoutNoteEntry(sample: $0, fallbackTimeZone: zone) })
           try destination.write(MarkdownWriter.note(for: summary), to: Self.notePath(day: day))
         } catch {
           everyFileWritten = false

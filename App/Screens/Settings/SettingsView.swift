@@ -41,6 +41,18 @@ struct SettingsView: View {
       }
 
       Section {
+        NavigationLink {
+          WorkoutSourceView()
+        } label: {
+          DetailRow(label: "Workout source", value: model.workoutSources.selectedDisplayName)
+        }
+      } header: {
+        Text("Workouts").foregroundStyle(Color.vcTertiaryText)
+      } footer: {
+        Text(WorkoutSourceView.footer).foregroundStyle(Color.vcTertiaryText)
+      }
+
+      Section {
         Toggle(
           "Cycle tracking", isOn: Binding(get: { model.cycleTrackingEnabled }, set: { model.setCycleTracking($0) })
         )
@@ -135,7 +147,10 @@ struct SettingsView: View {
     }
     .listStyle(.insetGrouped)
     .navigationTitle("Settings")
-    .task { await model.sleepSources.load() }
+    .task {
+      await model.sleepSources.load()
+      await model.workoutSources.load()
+    }
     .tipJarLifecycle()
     .alert("Clear the local copy?", isPresented: $confirmsClear) {
       Button("Clear local copy", role: .destructive) { model.clearLocalCopy() }
