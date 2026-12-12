@@ -12,6 +12,14 @@ import Testing
     return try String(contentsOf: url.appendingPathComponent("SCHEMA.md"), encoding: .utf8)
   }
 
+  /// The text of `## <number>. ...` up to the next `## ` heading.
+  static func section(_ number: Int, of document: String) throws -> String {
+    let headings = document.matches(of: /(?m)^## (\d+)\. .*$/)
+    let index = try #require(headings.firstIndex { Int($0.output.1) == number }, "SCHEMA.md has no section \(number)")
+    let end = headings.indices.contains(index + 1) ? headings[index + 1].range.lowerBound : document.endIndex
+    return String(document[headings[index].range.lowerBound..<end])
+  }
+
   static func backticked(_ token: String) -> String { "`\(token)`" }
 
   /// A summary with every value, minimum, maximum and cycle flag set.
@@ -119,7 +127,8 @@ import Testing
     let workoutEntry = try #require((workoutFile["samples"] as? [[String: Any]])?.first)
     let workoutTotals = try #require(workoutEntry["workout"] as? [String: Any])
 
-    let document = try Self.schemaDocument()
+    // Section 4 only: sections 2 and 7 repeat some of these tokens, so a search of the whole file would hide a gap here.
+    let document = try Self.section(4, of: Self.schemaDocument())
     let everyKey = Set(file.keys).union(period.keys).union(entry.keys).union(workoutEntry.keys).union(
       workoutTotals.keys)
     for key in everyKey {

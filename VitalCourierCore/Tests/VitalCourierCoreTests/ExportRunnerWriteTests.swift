@@ -386,16 +386,19 @@ import Testing
   }
 
   /// A Watch run and a Strava copy of it on 2026-09-27: 09:00 for 45 minutes and 09:02 for 48.
-  func queueOverlappingPair(_ health: FakeHealthSource) async {
-    let watch = workout("Watch", "2026-09-27T12:00:00Z", "2026-09-27T12:45:00Z", duration: 2700)
-    let strava = workout("Strava", "2026-09-27T12:02:00Z", "2026-09-27T12:50:00Z", duration: 2880)
+  /// With energies, the copies differ (500 and 300 kcal in joules), so a note that summed both would show 800.
+  func queueOverlappingPair(_ health: FakeHealthSource, withEnergies: Bool = false) async {
+    let watch = workout(
+      "Watch", "2026-09-27T12:00:00Z", "2026-09-27T12:45:00Z", duration: 2700, energy: withEnergies ? 2_092_000 : nil)
+    let strava = workout(
+      "Strava", "2026-09-27T12:02:00Z", "2026-09-27T12:50:00Z", duration: 2880, energy: withEnergies ? 1_255_200 : nil)
     await health.queue(HealthChanges(added: [watch, strava]), for: .workouts)
   }
 
   @Test func anOverlappingPairIsKeptInFilesAndDedupedInTheNote() async throws {
     let store = try LocalStore.inMemory()
     let health = FakeHealthSource()
-    await queueOverlappingPair(health)
+    await queueOverlappingPair(health, withEnergies: true)
     let destination = FakeDestination()
 
     _ = await run(makeAllFormatsRunner(store: store, health: health, destination: destination))
@@ -406,7 +409,9 @@ import Testing
     let note = try #require(destination.text(at: note27))
     #expect(note.contains("vc_workouts: 1\n"))
     #expect(note.contains("vc_workout_minutes: 45\n"))
-    #expect(note.hasSuffix("## Workouts\n\n- 09:00 Running, 45 min\n"))
+    // The Watch copy wins with 500 kcal; summing both copies would write 800.
+    #expect(note.contains("vc_workout_kcal: 500\n"))
+    #expect(note.hasSuffix("## Workouts\n\n- 09:00 Running, 45 min, 500 kcal\n"))
   }
 
   @Test func changingThePreferenceSwapsTheNoteLine() async throws {
@@ -514,6 +519,11 @@ import Testing
     #expect(!destination.paths.contains("Vital Courier/json/workouts/2026-10.json"))
     #expect(destination.text(at: "Vital Courier/daily/2026-09-30.md")?.contains("vc_workouts: 1\n") == true)
     #expect(!destination.paths.contains("Vital Courier/daily/2026-10-01.md"))
+    // The CSV follows the JSON: one row in September's file, no October file.
+    let septemberRows = try #require(destination.text(at: workoutsCSV)).split(separator: "\n")
+    #expect(septemberRows.count == 2)
+    #expect(septemberRows.last?.contains("2026-09-30T23:40:00.000-03:00") == true)
+    #expect(!destination.paths.contains("Vital Courier/csv/workouts/2026-10.csv"))
   }
 
   @Test func aFailedPreferenceReadFailsTheDirtyDaysAndKeepsTheirMarks() async throws {

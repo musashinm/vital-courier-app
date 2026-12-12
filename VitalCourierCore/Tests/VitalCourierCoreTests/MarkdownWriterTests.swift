@@ -710,6 +710,36 @@ import Testing
     #expect(note.contains("- 18:30 Strength training, 38 min,"))
   }
 
+  /// Two workouts of 1790 s (29.83 min each) with 1673.6 J (0.4 kcal) each: the sums are 3580 s (59.67 min) and 3347.2 J (0.8 kcal).
+  func fractionalWorkouts() -> [WorkoutNoteEntry] {
+    [
+      WorkoutNoteEntry(
+        start: date("2026-12-10T07:00:00-03:00"), timeZone: saoPaulo, activity: "running",
+        totals: WorkoutTotals(duration: 1790, activeEnergy: 1673.6)),
+      WorkoutNoteEntry(
+        start: date("2026-12-10T18:00:00-03:00"), timeZone: saoPaulo, activity: "running",
+        totals: WorkoutTotals(duration: 1790, activeEnergy: 1673.6)),
+    ]
+  }
+
+  @Test func theNoteMinutesTruncateTheTotalAndTheBodyTruncatesEachWorkout() {
+    let note = text(workoutSummary(fractionalWorkouts()))
+
+    // Total 59.67 min: truncating gives 59. Rounding the total would give 60, and summing the truncated bodies would give 58.
+    #expect(note.contains("vc_workout_minutes: 59\n"))
+    // Each body line is 29.83 min: truncating gives 29, rounding would give 30.
+    #expect(note.contains("- 07:00 Running, 29 min, 0 kcal\n"))
+    #expect(note.contains("- 18:00 Running, 29 min, 0 kcal\n"))
+  }
+
+  @Test func theNoteKcalRoundsTheSumNotEachWorkoutAndNotDown() {
+    let note = text(workoutSummary(fractionalWorkouts()))
+
+    // Sum 0.8 kcal rounds to 1. Truncating the sum would give 0, and adding up per-workout rounded values (0 + 0) would give 0.
+    #expect(note.contains("vc_workout_kcal: 1\n"))
+    #expect(!note.contains("vc_workout_kcal: 0\n"))
+  }
+
   @Test func theBodyListsTheKeptWorkouts() {
     let note = text(workoutSummary([runningEntry(), strengthEntry()]))
 

@@ -146,11 +146,29 @@ import Testing
   @Test func aStepsSampleHasNoWorkoutKey() throws {
     let file = try decode(
       JSONWriter.monthFile(
-        type: .steps, monthKey: "2026-09", samples: [makeSample(start: "2026-09-27T12:00:00Z")], timeZone: saoPaulo,
+        type: .steps, monthKey: "2026-09",
+        samples: [
+          // Carries totals on purpose: only the type gate keeps them out of the file.
+          makeSample(start: "2026-09-27T12:00:00Z", workout: WorkoutTotals(duration: 1800, activeEnergy: 900_000))
+        ], timeZone: saoPaulo,
         generatedAt: date("2026-09-30T15:00:00Z")))
     let entry = try #require((file["samples"] as? [[String: Any]])?.first)
 
     #expect(!entry.keys.contains("workout"))
+  }
+
+  @Test func aWorkoutWithoutEnergyWritesActiveEnergyAsNull() throws {
+    let file = try decode(
+      JSONWriter.monthFile(
+        type: .workouts, monthKey: "2026-12",
+        samples: [workoutSample(totals: WorkoutTotals(duration: 1800))], timeZone: saoPaulo,
+        generatedAt: date("2026-12-12T15:00:00Z")))
+    let entry = try #require((file["samples"] as? [[String: Any]])?.first)
+    let workout = try #require(entry["workout"] as? [String: Any])
+
+    #expect(workout.keys.contains("activeEnergy"))
+    #expect(workout["activeEnergy"] is NSNull)
+    #expect(workout["duration"] as? Double == 1800)
   }
 
   @Test func bothCopiesOfADuplicateAreInTheFile() throws {

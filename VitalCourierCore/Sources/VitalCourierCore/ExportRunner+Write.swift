@@ -34,8 +34,8 @@ extension ExportRunner {
     }
   }
 
-  // swiftlint:disable function_body_length function_parameter_count - long by design; the run passes its once-read settings down
-  /// Runs after Verify. A run that can query Health goes month by month, newest first: daily values for the month, then its files, so a cut-short run leaves whole months written (spec, Write as it goes). A run that can't query Health writes everything in one pass.
+  // Runs after Verify. A run that can query Health goes month by month, newest first: daily values for the month, then its files, so a cut-short run leaves whole months written (spec, Write as it goes). A run that can't query Health writes everything in one pass.
+  // swiftlint:disable:next function_body_length function_parameter_count - long by design; the run passes its once-read settings down
   func exportStep(
     types: [HealthType], readable: [HealthType], zone: TimeZone, queriesHealth: Bool, writesStaleJSON: Bool,
     formats: Set<ExportFormat>, errors: inout [String]
@@ -102,8 +102,6 @@ extension ExportRunner {
     }
     return counts
   }
-
-  // swiftlint:enable function_body_length function_parameter_count
 
   /// The dirty entries of the enabled types, optionally of one month (`YYYY-MM`) only.
   func dirtyEntries(of types: [HealthType], month: String?) throws -> [DirtyEntry] {
