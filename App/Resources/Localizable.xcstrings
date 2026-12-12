@@ -3293,6 +3293,36 @@
         }
       }
     },
+    "Workout source" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonte de exercícios"
+          }
+        }
+      }
+    },
+    "Workout source couldn’t be saved" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para salvar a fonte de exercícios"
+          }
+        }
+      }
+    },
+    "When workouts from different apps overlap, Automatic keeps the one from Apple Watch, then the one with the most total workout time. If you choose a source, Vital Courier keeps its workout when it has one, then the same fallback. Workouts that don't overlap are always kept. Your JSON and CSV files keep every workout. Changing this rebuilds affected daily notes." : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando exercícios de apps diferentes se sobrepõem, Automático mantém o do Apple Watch e, se não houver, o que tiver mais tempo total de exercício. Se você escolher uma fonte, o Vital Courier mantém o exercício dela quando houver e, se não houver, segue a mesma regra. Exercícios que não se sobrepõem são sempre mantidos. Seus arquivos JSON e CSV mantêm todos os exercícios. Mudar isso refaz as notas diárias afetadas."
+          }
+        }
+      }
+    },
     "Workouts" : {
       "localizations" : {
         "pt-BR" : {

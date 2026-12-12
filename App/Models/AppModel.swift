@@ -36,6 +36,7 @@ final class AppModel {
   let environment: AppEnvironment
   let history: HistoryModel
   let sleepSources: SleepSourceModel
+  let workoutSources: WorkoutSourceModel
   let foregroundEntry: ForegroundEntry
   let tipJar: TipJarModel
   var phase: Phase = .booting
@@ -68,6 +69,7 @@ final class AppModel {
     self.environment = environment
     history = HistoryModel(environment: environment)
     sleepSources = SleepSourceModel(environment: environment)
+    workoutSources = WorkoutSourceModel(environment: environment)
     tipJar = TipJarModel(settings: environment.settings)
     cycleTrackingEnabled = environment.settings.cycleTrackingEnabled
     exportFormats = environment.settings.exportFormats
@@ -79,6 +81,7 @@ final class AppModel {
       recordError: { errorText in Task.detached { environment.recordSetupError(errorText) } }
     )
     sleepSources.onSaved = { [weak self] in self?.requestAppOpenRun() }
+    workoutSources.onSaved = { [weak self] in self?.requestAppOpenRun() }
     foregroundEntry.requestAppOpenRun = { [weak self] in self?.requestAppOpenRun() }
     foregroundEntry.typesWereAsked = {
       environment.settings.recordHealthTypesAskedAbout(environment.enabledTypes)
