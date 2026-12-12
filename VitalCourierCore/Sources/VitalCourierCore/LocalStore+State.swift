@@ -332,6 +332,7 @@ extension LocalStore {
       try db.execute(
         sql: """
           DELETE FROM sample;
+          DELETE FROM workout;
           DELETE FROM anchor;
           DELETE FROM dirty;
           DELETE FROM dailyValue;

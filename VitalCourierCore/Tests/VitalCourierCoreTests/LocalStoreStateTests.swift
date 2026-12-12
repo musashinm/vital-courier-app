@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Testing
 
 @testable import VitalCourierCore
@@ -299,5 +300,61 @@ import Testing
 
     #expect(allCleared == false)
     #expect(Set(try store.dirtyEntries().map(\.type)) == [.steps, .weight])
+  }
+
+  @Test func v5WorkoutKeepsEveryEarlierRow() throws {
+    let dbQueue = try DatabaseQueue()
+    try LocalStore.migrator.migrate(dbQueue, upTo: "v4-runRecordTypes")
+    try dbQueue.write { db in
+      try db.execute(
+        sql: """
+          INSERT INTO sample (uuid, type, startTime, endTime, valueNumber, valueText, source, device, metadata, zone, day, month)
+          VALUES ('11111111-1111-1111-1111-111111111111', 'steps', 100, 200, 42, NULL, 'iPhone', NULL, '{}', 'America/Sao_Paulo', '2026-09-27', '2026-09');
+          INSERT INTO dailyValue (type, day, value) VALUES ('steps', '2026-09-27', 8412);
+          INSERT INTO runRecord (startedAt, triggerName, readOutcome, daysWritten, daysFailed, daysPending, errors, changedTypes)
+          VALUES (300, 'appOpen', 'read', 1, 0, 0, '[]', '["steps"]');
+          """)
+    }
+
+    try LocalStore.migrator.migrate(dbQueue)
+
+    let survived = try dbQueue.read { db in
+      (
+        sampleUUID: try String.fetchOne(db, sql: "SELECT uuid FROM sample"),
+        sampleValue: try Double.fetchOne(db, sql: "SELECT valueNumber FROM sample"),
+        dailyValue: try Double.fetchOne(db, sql: "SELECT value FROM dailyValue WHERE type = 'steps'"),
+        changedTypes: try String.fetchOne(db, sql: "SELECT changedTypes FROM runRecord"),
+        hasWorkoutTable: try db.tableExists("workout"),
+        workoutRows: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM workout")
+      )
+    }
+    #expect(survived.sampleUUID == "11111111-1111-1111-1111-111111111111")
+    #expect(survived.sampleValue == 42)
+    #expect(survived.dailyValue == 8412)
+    #expect(survived.changedTypes == "[\"steps\"]")
+    #expect(survived.hasWorkoutTable)
+    #expect(survived.workoutRows == 0)
+  }
+
+  @Test func clearLocalCopyEmptiesSampleAndWorkout() throws {
+    let store = try LocalStore.inMemory()
+    let totals = WorkoutTotals(duration: 1800, activeEnergy: 900_000)
+    let workout = makeSample(
+      type: .workouts, start: "2026-09-27T10:00:00Z", end: "2026-09-27T10:30:00Z", value: .category("running"),
+      workout: totals)
+    try store.applyChanges(HealthChanges(added: [workout]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    try store.clearLocalCopy()
+
+    let counts = try store.dbQueue.read { db in
+      (
+        try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sample"),
+        try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM workout")
+      )
+    }
+    #expect(counts.0 == 0)
+    #expect(counts.1 == 0)
+    try store.applyChanges(HealthChanges(added: [workout]), for: .workouts, fallbackTimeZone: saoPaulo)
+    #expect(try store.samples(type: .workouts, month: "2026-09").map(\.workout) == [totals])
   }
 }

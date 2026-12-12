@@ -143,9 +143,15 @@ public final class ExportRunner: Sendable {
           let localUUIDs = try store.sampleUUIDs(type: type, startingIn: window)
           let missing = remote.filter { !localUUIDs.contains($0.uuid) }
           let removed = localUUIDs.subtracting(remoteUUIDs)
-          if missing.isEmpty && removed.isEmpty { continue }
+          // Totals can arrive after the workout, so a stored workout whose totals differ from the fresh read is updated too (Workouts Spec, Verify and changed totals).
+          var changed: [HealthSample] = []
+          if type == .workouts {
+            let stored = try store.workoutTotals(startingIn: window)
+            changed = remote.filter { sample in stored[sample.uuid].map { $0.totals != sample.workout } ?? false }
+          }
+          if missing.isEmpty && removed.isEmpty && changed.isEmpty { continue }
           try store.applyChanges(
-            HealthChanges(added: missing, deletedUUIDs: Array(removed)), for: type, fallbackTimeZone: zone)
+            HealthChanges(added: missing + changed, deletedUUIDs: Array(removed)), for: type, fallbackTimeZone: zone)
           changedTypes.insert(type)
         } catch {
           errors.append("verify \(type.rawValue): \(error)")
