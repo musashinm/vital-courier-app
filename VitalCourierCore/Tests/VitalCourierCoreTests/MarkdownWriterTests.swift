@@ -740,6 +740,16 @@ import Testing
     #expect(!note.contains("vc_workout_kcal: 0\n"))
   }
 
+  @Test func theBodyKcalRoundsToTheNearestWholeNumber() {
+    // 918806.4 J is 219.6 kcal: rounding gives 220, truncating would print 219.
+    let workout = WorkoutNoteEntry(
+      start: date("2026-12-10T07:00:00-03:00"), timeZone: saoPaulo, activity: "running",
+      totals: WorkoutTotals(duration: 1800, activeEnergy: 918_806.4))
+    let note = text(workoutSummary([workout]))
+
+    #expect(note.contains("- 07:00 Running, 30 min, 220 kcal\n"))
+  }
+
   @Test func theBodyListsTheKeptWorkouts() {
     let note = text(workoutSummary([runningEntry(), strengthEntry()]))
 
