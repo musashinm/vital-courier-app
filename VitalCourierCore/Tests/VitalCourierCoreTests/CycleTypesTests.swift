@@ -8,7 +8,7 @@ import Testing
     #expect(
       HealthType.enabledTypes(cycleTrackingEnabled: false) == [
         .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
-        .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
+        .workouts, .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
         .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
         .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .breathingDisturbances,
         .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage,
@@ -18,7 +18,7 @@ import Testing
     #expect(
       HealthType.enabledTypes(cycleTrackingEnabled: true) == [
         .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
-        .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
+        .workouts, .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
         .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
         .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .breathingDisturbances,
         .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage,
@@ -26,8 +26,7 @@ import Testing
         .wristTemperature,
         .menstrualFlow, .spotting,
       ])
-    // Task 4 of the Workouts Plan restores full equality, when workouts join baseTypes.
-    #expect(HealthType.baseTypes + HealthType.cycleTypes == HealthType.allCases.filter { $0 != .workouts })
+    #expect(HealthType.baseTypes + HealthType.cycleTypes == HealthType.allCases)
   }
 
   @Test func cycleTypesAreCategoriesInTheirOwnFolders() {

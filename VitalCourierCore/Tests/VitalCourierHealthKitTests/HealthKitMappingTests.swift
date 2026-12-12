@@ -15,7 +15,10 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.sampleType(for: .restingHeartRate) == HKQuantityType(.restingHeartRate))
     #expect(HealthKitMapping.sampleType(for: .sleep) == HKCategoryType(.sleepAnalysis))
     #expect(HealthKitMapping.sampleType(for: .weight) == HKQuantityType(.bodyMass))
-    #expect(HealthKitMapping.readTypes.count == 30)
+    #expect(HealthKitMapping.readTypes.count == 37)
+    #expect(HealthKitMapping.readTypes.contains(HKObjectType.workoutType()))
+    #expect(HealthKitMapping.workoutDistanceReadTypes.count == 6)
+    #expect(HealthKitMapping.workoutDistanceReadTypes.isSubset(of: HealthKitMapping.readTypes))
   }
 
   @Test func samplesAreStoredInSIUnits() throws {
@@ -111,8 +114,8 @@ private func date(_ iso: String) -> Date {
   @Test func cycleTypesMapToTheirHealthKitTypes() {
     #expect(HealthKitMapping.sampleType(for: .menstrualFlow) == HKCategoryType(.menstrualFlow))
     #expect(HealthKitMapping.sampleType(for: .spotting) == HKCategoryType(.intermenstrualBleeding))
-    #expect(HealthKitMapping.readTypes.count == 30)
-    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 32)
+    #expect(HealthKitMapping.readTypes.count == 37)
+    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 39)
     #expect(HealthKitMapping.storedUnit(for: .menstrualFlow) == nil)
     #expect(HealthKitMapping.statisticUnit(for: .spotting) == nil)
   }

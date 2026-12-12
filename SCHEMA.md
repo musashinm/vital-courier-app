@@ -8,7 +8,7 @@ Version: 1
 
 The version is `vc_schema` in each daily note and `schemaVersion` in each JSON month file. Both always carry the same number. It covers the Markdown and JSON formats only.
 
-CSV is versioned on its own terms. A CSV file carries no version, and it doesn't follow the number above. The header row is the contract. A breaking CSV change goes to a new folder, `csv-v2/`, beside `csv/`, so a file in `csv/` never changes meaning. Breaking means adding, removing, renaming or reordering a column, changing what a column means, or changing the timestamp format or zone rules. Non-breaking CSV changes (none are planned) would keep the header exactly as it is.
+CSV is versioned on its own terms. A CSV file carries no version, and it doesn't follow the number above. The header row is the contract, and readers should find a column by its header name, not by its position. A breaking CSV change goes to a new folder, `csv-v2/`, beside `csv/`, so a file in `csv/` never changes meaning. Breaking means removing, renaming or reordering a column, changing what a column means, or changing the timestamp format or zone rules. Appending a column at the end of a header is not breaking.
 
 Not breaking, no version bump (Markdown and JSON):
 
@@ -18,6 +18,7 @@ Not breaking, no version bump (Markdown and JSON):
 - A new category value string, including a name for a raw value that used to come out as `unknown(<n>)`.
 - A new key inside `metadata`.
 - New text in the export `README.md`.
+- New text after the note's closing `---`, such as the `## Workouts` section.
 
 Breaking, bumps the version (Markdown and JSON):
 
@@ -95,7 +96,7 @@ Menstrual flow and spotting are only exported while Cycle tracking is on.
 
 ## 3. Daily Markdown note
 
-The note is YAML frontmatter and nothing else, always metric. Decimals use `.` whatever the device language is. `date` and `vc_schema` are always there. A health key is left out when the day has no value for it. The two cycle flags show up only when true.
+The frontmatter is the contract. A day with a kept workout also has a `## Workouts` list after the frontmatter, for reading only (see below). The note is always metric. Decimals use `.` whatever the device language is. `date` and `vc_schema` are always there. A health key is left out when the day has no value for it. The two cycle flags show up only when true.
 
 Keys, in file order:
 
@@ -108,6 +109,9 @@ Keys, in file order:
 | `vc_distance_km` | km, walking + running | two decimals |
 | `vc_cycling_km` | km, cycling | two decimals |
 | `vc_swimming_m` | metres, swimming | whole number, rounded |
+| `vc_workouts` | workouts | integer, the day's kept workouts, only when at least 1 |
+| `vc_workout_minutes` | minutes, the kept workouts' total duration | integer, truncated toward zero after the sum |
+| `vc_workout_kcal` | kcal, the kept workouts' active energy | whole number, rounded, left out when no kept workout has energy |
 | `vc_resting_energy_kcal` | kcal | whole number, rounded |
 | `vc_flights_climbed` | flights | integer, truncated toward zero |
 | `vc_stand_minutes` | minutes | integer, truncated toward zero |
@@ -155,11 +159,27 @@ Each minimum and maximum is written on its own. A missing minimum or maximum nev
 
 `vc_bmi` is a BMI sample stored in Health, written by a scale, another app or entered by hand. The app never computes BMI from weight and height, so a day with weight but no stored BMI sample has no `vc_bmi`.
 
+`vc_workout_minutes` is truncated once, after adding the durations, so it can be one more than the sum of the whole-minute figures in the list below it (45 min and 38 min sit under an 84).
+
+A day with a kept workout also has a list after the closing `---`:
+
+```
+---
+
+## Workouts
+
+- 07:12 Running, 45 min, 8.21 km, 512 kcal, avg 152 bpm, max 171 bpm
+- 18:30 Strength training, 38 min, 219 kcal, avg 118 bpm
+```
+
+One line per kept workout in start order: the start time (24-hour, in the workout's own zone), the activity name in English, whole minutes, kilometres with two decimals (whole metres for swimming), whole kilocalories, and whole bpm. Each figure is left out when Health has no value for it. An activity this version doesn't name shows as `Unknown activity (<n>)`. The list is for reading, not parsing: the frontmatter and the JSON stay the contract.
+
 `vc_hr_recovery_bpm` is a drop in beats per minute, not a heart rate: how much the heart rate fell in the first minute after exercise. With more than one reading in a day, it is their average.
 
 ### How each daily value is built
 
 - Steps, exercise minutes, active energy, walking + running distance, cycling distance, swimming distance, resting energy, flights climbed, stand minutes and time in daylight are the day's sum. Resting and walking heart rate, walking speed, walking step length, walking asymmetry, double support time, heart rate recovery and cardio fitness are the day's average. Heart rate, heart rate variability, respiratory rate and blood glucose are the average plus the minimum and maximum. Blood oxygen is the minimum and maximum only.
+- Workouts are the ones the note keeps. A workout counts on the day of its `start`, in its zone. A run from 23:40 to 00:20 counts wholly on the first day, so on that day and the next `vc_workout_minutes` and `vc_exercise_minutes` can disagree: exercise minutes come from HealthKit's statistics, which split at midnight. JSON and CSV keep every workout, each with its `source`, but the note drops copies of one workout saved by two sources. Two workouts from different sources are copies when both have a positive duration and their `[start, end)` intervals overlap for at least 50% of the shorter one's length. The activity type isn't compared. Overlapping workouts form a group, and workouts from the same source never remove each other. One source stays per group: the one chosen in the app's Settings if it has a workout in the group. If not, a source with an Apple Watch workout in it (the device name contains `Watch`), or any source in the group when none has one. Among those, the source with the longest total `duration`, with ties going to the alphabetically first source. Groups are built within one start day, so two copies that start on either side of midnight both show, one in each day's note.
 - Weight, body fat percentage, lean body mass and body mass index are each the sample on that start day with the latest `end`.
 - Wrist temperature is the sample whose wake day it is (the day its `end` falls on, in that sample's zone) with the latest `end`.
 - Breathing disturbances is the sample whose wake day it is (the day its `end` falls on, in that sample's zone) with the latest `end`, like wrist temperature.
@@ -186,6 +206,7 @@ Each sample has:
 - `source`: the app or device name that wrote the sample.
 - `device`: always present, `null` when unknown.
 - `metadata`: an object of string to string. HealthKit values are saved as text.
+- `workout`: only on `workouts` samples. An object with five keys, always all present: `duration` in seconds, `activeEnergy` in joules, `distance` in metres, `heartRateAverage` and `heartRateMaximum` in `count/s`. A key is `null` when HealthKit has no value for it. `duration` is never `null`.
 
 Samples are sorted by `start`, then `uuid`.
 
@@ -193,13 +214,13 @@ Samples are sorted by `start`, then `uuid`.
 
 The same samples as the JSON, in the same order, with the same timestamps.
 
-- The header is exactly `uuid,start,end,value,unit,source,device,metadata`.
+- The header is exactly `uuid,start,end,value,unit,source,device,metadata` in every folder except `workouts`. The `workouts` header appends five columns, `uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,heartRateAverage,heartRateMaximum`, in the same units as the JSON `workout` field. An empty cell is `null`, and numbers use `.` as the decimal.
 - RFC 4180 quoting, LF line endings, UTF-8 without a byte order mark, and `.` as the decimal.
 - `device` is empty when unknown. `metadata` is a JSON string with sorted keys.
 - A `source` or `device` that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a spreadsheet doesn't run it as a formula.
 - Excel in some languages, pt-BR among them, may put everything in one column or garble accents, since the file has no byte order mark. Numbers, Google Sheets and pandas read it fine.
 
-Compatibility is on its own terms (section 1). There's no version in the file, and the header is the contract. A breaking change goes to `csv-v2/` beside `csv/`.
+Compatibility is on its own terms (section 1). There's no version in the file, and the header is the contract: read columns by header name. A breaking change goes to `csv-v2/` beside `csv/`.
 
 ## 6. Category values
 
@@ -210,6 +231,10 @@ Sleep: `inBed`, `asleepUnspecified`, `awake`, `asleepCore`, `asleepDeep`, `aslee
 Menstrual flow: `unspecified`, `light`, `medium`, `heavy`, `none`.
 
 Spotting: `notApplicable`.
+
+Workouts: `americanFootball`, `archery`, `australianFootball`, `badminton`, `baseball`, `basketball`, `bowling`, `boxing`, `climbing`, `cricket`, `crossTraining`, `curling`, `cycling`, `dance`, `danceInspiredTraining`, `elliptical`, `equestrianSports`, `fencing`, `fishing`, `functionalStrengthTraining`, `golf`, `gymnastics`, `handball`, `hiking`, `hockey`, `hunting`, `lacrosse`, `martialArts`, `mindAndBody`, `mixedMetabolicCardioTraining`, `paddleSports`, `play`, `preparationAndRecovery`, `racquetball`, `rowing`, `rugby`, `running`, `sailing`, `skatingSports`, `snowSports`, `soccer`, `softball`, `squash`, `stairClimbing`, `surfingSports`, `swimming`, `tableTennis`, `tennis`, `trackAndField`, `traditionalStrengthTraining`, `volleyball`, `walking`, `waterFitness`, `waterPolo`, `waterSports`, `wrestling`, `yoga`, `barre`, `coreTraining`, `crossCountrySkiing`, `downhillSkiing`, `flexibility`, `highIntensityIntervalTraining`, `jumpRope`, `kickboxing`, `pilates`, `snowboarding`, `stairs`, `stepTraining`, `wheelchairWalkPace`, `wheelchairRunPace`, `taiChi`, `mixedCardio`, `handCycling`, `discSports`, `fitnessGaming`, `cardioDance`, `socialDance`, `pickleball`, `cooldown`, `swimBikeRun`, `transition`, `underwaterDiving`, `other`.
+
+HealthKit also has rest (2998) and group (2999), but they are unavailable on iOS, so they come out as unknown(2998) and unknown(2999).
 
 Any value a later iOS adds comes out as `unknown(<n>)`, with HealthKit's raw integer. A later app version may give that value a name, and that isn't a breaking change (section 1). Renaming one of the named values above is.
 
@@ -232,6 +257,7 @@ The JSON and CSV keep HealthKit's SI units. The note converts some of them.
 - Resting heart rate, walking heart rate average, heart rate, heart rate recovery and respiratory rate: `count/s` in JSON and CSV, per minute in the note (multiply by 60).
 - Blood glucose: `g/L` in JSON and CSV, mg/dL in the note (multiply by 100).
 - Blood oxygen: a 0 to 1 fraction in JSON and CSV, percent in the note (0.97 in the JSON is 97 in the note).
+- Workouts: `duration` in seconds (`s`) in JSON and CSV, minutes in the note (truncated). `activeEnergy` in joules (`J`), kilocalories in the note (1 kcal = 4184 J, rounded). `distance` in metres (`m`), kilometres in the note with two decimals, or metres for swimming. `heartRateAverage` and `heartRateMaximum` in `count/s`, bpm in the note (multiply by 60).
 
 ## 8. Export README and changelog
 
@@ -240,3 +266,4 @@ The `README.md` in the export folder belongs to the app and is rewritten on ever
 Changelog:
 
 - `1` (2026-11-07, app 0.3.12): first published version. It describes what the app has written since 0.3.11.
+- 2026-12-12, app 0.6.0: appending a column at the end of a CSV header is no longer breaking, and readers find CSV columns by header name. The `workouts` type is new, with a `workout` field in its JSON samples and five more CSV columns. The daily note gains `vc_workouts`, `vc_workout_minutes` and `vc_workout_kcal` and, after the frontmatter, a `## Workouts` list. The schema `Version` stays `1`.

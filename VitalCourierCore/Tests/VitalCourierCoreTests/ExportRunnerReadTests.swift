@@ -396,7 +396,7 @@ import Testing
     var errors: [String] = []
 
     let finished = await runner.dailyValuesStep(
-      types: [.steps], readable: [.steps], zone: saoPaulo, errors: &errors)
+      types: [.steps], readable: [.steps], zone: saoPaulo, preferredWorkoutSource: nil, errors: &errors)
 
     #expect(finished == false)
     #expect(errors.isEmpty)
@@ -1261,6 +1261,42 @@ import Testing
 
     #expect(outcome.readOutcome == .failed)
     #expect(try lastRecord(store).changedTypes == [.steps])
+  }
+
+  private func dayWorkout(_ source: String, _ start: String, _ end: String, device: String) -> HealthSample {
+    makeSample(
+      type: .workouts, start: start, end: end, value: .category("running"), source: source, device: device,
+      workout: WorkoutTotals(duration: 1800))
+  }
+
+  @Test func theWorkoutDailyValueIsTheKeptCount() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let watch = dayWorkout("Watch", "2026-09-27T12:00:00Z", "2026-09-27T12:45:00Z", device: "Apple Watch")
+    let strava = dayWorkout("Strava", "2026-09-27T12:02:00Z", "2026-09-27T12:48:00Z", device: "iPhone")
+    let evening = dayWorkout("Watch", "2026-09-27T22:00:00Z", "2026-09-27T22:30:00Z", device: "Apple Watch")
+    await health.queue(HealthChanges(added: [watch, strava, evening]), for: .workouts)
+
+    _ = await makeRunner(store: store, health: health).run(
+      trigger: .observerWake, options: .forTrigger(.observerWake)
+    ) {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.workouts] == DailyValue(value: 2))
+  }
+
+  @Test func aDayWithoutWorkoutsHasNoWorkoutValue() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let only = dayWorkout("Watch", "2026-09-27T12:00:00Z", "2026-09-27T12:45:00Z", device: "Apple Watch")
+    await health.queue(HealthChanges(added: [only]), for: .workouts)
+    let runner = makeRunner(store: store, health: health)
+    _ = await runner.run(trigger: .observerWake, options: .forTrigger(.observerWake)) {}
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.workouts] == DailyValue(value: 1))
+
+    await health.queue(HealthChanges(deletedUUIDs: [only.uuid]), for: .workouts)
+    _ = await runner.run(trigger: .observerWake, options: .forTrigger(.observerWake)) {}
+
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.workouts] == nil)
   }
 
   func makeWorkoutRunner(store: LocalStore, health: FakeHealthSource, runAt: Date? = nil) -> ExportRunner {

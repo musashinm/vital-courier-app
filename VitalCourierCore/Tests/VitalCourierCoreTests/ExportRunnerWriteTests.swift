@@ -353,6 +353,193 @@ import Testing
     #expect(outcome.errors.isEmpty)
     #expect(try store.dirtyEntries() == [DirtyEntry(type: .steps, day: day("2026-09-27"), fresh: false)])
   }
+
+  // MARK: Workouts
+
+  typealias FormatSettings = ExportRunnerFormatTests.FormatSettings
+
+  let workoutsJSON = "Vital Courier/json/workouts/2026-09.json"
+  let workoutsCSV = "Vital Courier/csv/workouts/2026-09.csv"
+
+  func makeAllFormatsRunner(store: LocalStore, health: FakeHealthSource, destination: FakeDestination) -> ExportRunner {
+    let formats = FormatSettings()
+    formats.selected = [.json, .markdown, .csv]
+    formats.covered = [.json, .markdown, .csv]
+    let fixedNow = now
+    return ExportRunner(
+      store: store, health: health, destination: { destination }, now: { fixedNow }, timeZone: { saoPaulo },
+      exportFormats: { formats.selected }, coveredExportFormats: { formats.covered },
+      setCoveredExportFormats: { formats.covered = $0 })
+  }
+
+  func workout(
+    _ source: String, _ start: String, _ end: String, duration: Double, energy: Double? = nil
+  ) -> HealthSample {
+    makeSample(
+      type: .workouts, start: start, end: end, value: .category("running"), source: source,
+      device: source == "Watch" ? "Apple Watch" : "iPhone",
+      workout: WorkoutTotals(duration: duration, activeEnergy: energy))
+  }
+
+  func run(_ runner: ExportRunner, _ trigger: Trigger = .observerWake) async -> RunOutcome {
+    await runner.run(trigger: trigger, options: .forTrigger(trigger)) {}
+  }
+
+  /// A Watch run and a Strava copy of it on 2026-09-27: 09:00 for 45 minutes and 09:02 for 48.
+  func queueOverlappingPair(_ health: FakeHealthSource) async {
+    let watch = workout("Watch", "2026-09-27T12:00:00Z", "2026-09-27T12:45:00Z", duration: 2700)
+    let strava = workout("Strava", "2026-09-27T12:02:00Z", "2026-09-27T12:50:00Z", duration: 2880)
+    await health.queue(HealthChanges(added: [watch, strava]), for: .workouts)
+  }
+
+  @Test func anOverlappingPairIsKeptInFilesAndDedupedInTheNote() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await queueOverlappingPair(health)
+    let destination = FakeDestination()
+
+    _ = await run(makeAllFormatsRunner(store: store, health: health, destination: destination))
+
+    let json = try #require(destination.text(at: workoutsJSON))
+    #expect(json.components(separatedBy: "\"uuid\"").count - 1 == 2)
+    #expect(try #require(destination.text(at: workoutsCSV)).split(separator: "\n").count == 3)
+    let note = try #require(destination.text(at: note27))
+    #expect(note.contains("vc_workouts: 1\n"))
+    #expect(note.contains("vc_workout_minutes: 45\n"))
+    #expect(note.hasSuffix("## Workouts\n\n- 09:00 Running, 45 min\n"))
+  }
+
+  @Test func changingThePreferenceSwapsTheNoteLine() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await queueOverlappingPair(health)
+    let destination = FakeDestination()
+    let runner = makeAllFormatsRunner(store: store, health: health, destination: destination)
+    _ = await run(runner)
+
+    try store.setWorkoutSourcePreference("Strava")
+    _ = await run(runner)
+
+    let note = try #require(destination.text(at: note27))
+    #expect(note.contains("vc_workouts: 1\n"))
+    #expect(note.contains("vc_workout_minutes: 48\n"))
+    #expect(note.hasSuffix("## Workouts\n\n- 09:02 Running, 48 min\n"))
+  }
+
+  @Test func aCommittedPreferenceChangesTheNextExportsCount() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let long = workout("Watch", "2026-09-27T12:00:00Z", "2026-09-27T14:00:00Z", duration: 7200)
+    let firstShort = workout("Strava", "2026-09-27T12:00:00Z", "2026-09-27T12:30:00Z", duration: 1800)
+    let secondShort = workout("Strava", "2026-09-27T13:00:00Z", "2026-09-27T13:30:00Z", duration: 1800)
+    await health.queue(HealthChanges(added: [long, firstShort, secondShort]), for: .workouts)
+    let destination = FakeDestination()
+    let runner = makeAllFormatsRunner(store: store, health: health, destination: destination)
+
+    _ = await run(runner)
+    #expect(try #require(destination.text(at: note27)).contains("vc_workouts: 1\n"))
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.workouts]?.value == 1)
+
+    try store.setWorkoutSourcePreference("Strava")
+    _ = await run(runner)
+    #expect(try #require(destination.text(at: note27)).contains("vc_workouts: 2\n"))
+    #expect(try store.dailyValues(day: day("2026-09-27"))[.workouts]?.value == 2)
+  }
+
+  @Test func aStepsRewriteKeepsTheWorkoutKeys() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await queueOverlappingPair(health)
+    let destination = FakeDestination()
+    let runner = makeAllFormatsRunner(store: store, health: health, destination: destination)
+    _ = await run(runner)
+
+    try store.saveDailyValue(DailyValue(value: 9000), type: .steps, day: day("2026-09-27"))
+    _ = await run(runner)
+
+    let note = try #require(destination.text(at: note27))
+    #expect(note.contains("vc_steps: 9000\n"))
+    #expect(note.contains("vc_workouts: 1\n"))
+    #expect(note.hasSuffix("- 09:00 Running, 45 min\n"))
+  }
+
+  @Test func aLockedRunRightAfterAPreferenceChangeLeavesTheNotePending() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await queueOverlappingPair(health)
+    let destination = FakeDestination()
+    let runner = makeAllFormatsRunner(store: store, health: health, destination: destination)
+    _ = await run(runner)
+    let before = try #require(destination.text(at: note27))
+
+    try store.setWorkoutSourcePreference("Strava")
+    await health.setReadable(false)
+    let outcome = await run(runner, .appIntent)
+
+    #expect(destination.text(at: note27) == before)
+    #expect(outcome.daysPending == 1)
+    #expect(outcome.daysWritten == 0)
+  }
+
+  @Test func aLockedStepsRewriteUsesTheChosenSource() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await queueOverlappingPair(health)
+    let destination = FakeDestination()
+    let runner = makeAllFormatsRunner(store: store, health: health, destination: destination)
+    try store.setWorkoutSourcePreference("Strava")
+    _ = await run(runner)
+    #expect(try #require(destination.text(at: note27)).hasSuffix("- 09:02 Running, 48 min\n"))
+
+    try store.saveDailyValue(DailyValue(value: 9000), type: .steps, day: day("2026-09-27"))
+    await health.setReadable(false)
+    _ = await run(runner, .appIntent)
+
+    let note = try #require(destination.text(at: note27))
+    #expect(note.contains("vc_steps: 9000\n"))
+    #expect(note.hasSuffix("## Workouts\n\n- 09:02 Running, 48 min\n"))
+  }
+
+  @Test func workoutsAcrossAMonthEndStayInTheirStartMonth() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    // 23:40 on the 30th to 00:20 on the 1st, Sao Paulo time.
+    let late = workout("Watch", "2026-10-01T02:40:00Z", "2026-10-01T03:20:00Z", duration: 2400)
+    await health.queue(HealthChanges(added: [late]), for: .workouts)
+    let destination = FakeDestination()
+
+    _ = await run(makeAllFormatsRunner(store: store, health: health, destination: destination))
+
+    #expect(destination.paths.contains(workoutsJSON))
+    #expect(!destination.paths.contains("Vital Courier/json/workouts/2026-10.json"))
+    #expect(destination.text(at: "Vital Courier/daily/2026-09-30.md")?.contains("vc_workouts: 1\n") == true)
+    #expect(!destination.paths.contains("Vital Courier/daily/2026-10-01.md"))
+  }
+
+  @Test func aFailedPreferenceReadFailsTheDirtyDaysAndKeepsTheirMarks() async throws {
+    let store = try LocalStore.inMemory()
+    let steps27 = makeSample(start: "2026-09-27T12:00:00Z")
+    let steps28 = makeSample(start: "2026-09-28T12:00:00Z")
+    let watch = workout("Watch", "2026-09-27T12:00:00Z", "2026-09-27T12:45:00Z", duration: 2700)
+    try store.applyChanges(HealthChanges(added: [steps27, steps28]), for: .steps, fallbackTimeZone: saoPaulo)
+    try store.applyChanges(HealthChanges(added: [watch]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.saveDailyValue(DailyValue(value: 1), type: .steps, day: day("2026-09-27"))
+    try store.saveDailyValue(DailyValue(value: 1), type: .steps, day: day("2026-09-28"))
+    try store.saveDailyValue(DailyValue(value: 1), type: .workouts, day: day("2026-09-27"))
+    let before = try store.dirtyEntries()
+    try await store.dbQueue.write { try $0.execute(sql: "DROP TABLE setting") }
+    let destination = FakeDestination()
+
+    let outcome = await run(
+      makeAllFormatsRunner(store: store, health: FakeHealthSource(), destination: destination), .appIntent)
+
+    #expect(before.count == 3 && before.allSatisfy(\.fresh))
+    #expect(outcome.daysFailed == 2)
+    #expect(outcome.daysWritten == 0)
+    #expect(outcome.errors.filter { $0.hasPrefix("write:") }.count == 1)
+    #expect(destination.paths.isEmpty)
+    #expect(Set(try store.dirtyEntries()) == Set(before))
+  }
 }
 
 /// Settings-driven format selection (spec, Format setting).

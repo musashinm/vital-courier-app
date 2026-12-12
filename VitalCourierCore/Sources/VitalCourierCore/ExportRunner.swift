@@ -184,7 +184,8 @@ public final class ExportRunner: Sendable {
 
   /// Entries of a type that isn't enabled are left alone, and so are entries outside `month` when one is given. Stored values never lag behind samples Verify added or removed. Returns false when HealthKit refused a statistics query, so the caller stops querying.
   func dailyValuesStep(
-    types: [HealthType], readable: [HealthType], zone: TimeZone, month: String? = nil, errors: inout [String]
+    types: [HealthType], readable: [HealthType], zone: TimeZone, month: String? = nil,
+    preferredWorkoutSource: String?, errors: inout [String]
   ) async -> Bool {
     let dirtyEntries: [DirtyEntry]
     let preferredSleepSource: String?
@@ -213,7 +214,9 @@ public final class ExportRunner: Sendable {
         if HealthType.cycleTypes.contains(entry.type) {
           try store.saveCycleDay(try cycleDayUpdate(for: entry), day: entry.day)
         } else {
-          let value = try await dailyValue(for: entry, zone: zone, preferredSleepSource: preferredSleepSource)
+          let value = try await dailyValue(
+            for: entry, zone: zone, preferredSleepSource: preferredSleepSource,
+            preferredWorkoutSource: preferredWorkoutSource)
           if Task.isCancelled { return true }
           try store.saveDailyValue(value, type: entry.type, day: entry.day)
         }
@@ -233,7 +236,9 @@ public final class ExportRunner: Sendable {
       ? CycleDayRule.flowUpdate(from: samples) : CycleDayRule.spottingUpdate(from: samples)
   }
 
-  func dailyValue(for entry: DirtyEntry, zone: TimeZone, preferredSleepSource: String?) async throws -> DailyValue? {
+  func dailyValue(
+    for entry: DirtyEntry, zone: TimeZone, preferredSleepSource: String?, preferredWorkoutSource: String?
+  ) async throws -> DailyValue? {
     switch entry.type {
     case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
       .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
@@ -267,8 +272,10 @@ public final class ExportRunner: Sendable {
       // Never reached: cycle days go through cycleDayUpdate.
       return nil
     case .workouts:
-      // The kept count lands with the writers (Workouts Plan, Task 4).
-      return nil
+      // The count of kept workouts, the same selection the note lists (Workouts Spec, Daily value).
+      let kept = WorkoutDeduplicator.kept(
+        from: try store.workouts(day: entry.day), preferredSource: preferredWorkoutSource)
+      return kept.isEmpty ? nil : DailyValue(value: Double(kept.count))
     }
   }
 

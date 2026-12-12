@@ -28,10 +28,12 @@ public enum JSONWriter {
     let source: String
     let device: String?
     let metadata: [String: String]
+    /// The totals of a `workouts` sample; the key is left out for every other type.
+    let workout: WorkoutTotals?
 
     // swiftlint:disable:next nesting - helper type kept next to its only user
     enum CodingKeys: String, CodingKey {
-      case uuid, start, end, value, source, device, metadata
+      case uuid, start, end, value, source, device, metadata, workout
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -43,6 +45,7 @@ public enum JSONWriter {
       try container.encode(source, forKey: .source)
       try container.encode(device, forKey: .device)
       try container.encode(metadata, forKey: .metadata)
+      if let workout { try container.encode(workout, forKey: .workout) }
     }
   }
 
@@ -75,7 +78,8 @@ public enum JSONWriter {
           value: sample.value,
           source: sample.source,
           device: sample.device,
-          metadata: sample.metadata
+          metadata: sample.metadata,
+          workout: type == .workouts ? sample.workout : nil
         )
       }
     )

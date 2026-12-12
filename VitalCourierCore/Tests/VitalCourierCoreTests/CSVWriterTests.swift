@@ -149,4 +149,27 @@ import Testing
     #expect(
       ExportRunner.csvPath(type: .menstrualFlow, monthKey: "2026-09") == "Vital Courier/csv/menstrual-flow/2026-09.csv")
   }
+
+  @Test func workoutsUseTheThirteenColumnHeader() throws {
+    let workout = makeSample(
+      type: .workouts, start: "2026-12-10T10:12:40Z", end: "2026-12-10T10:50:00Z", value: .category("running"),
+      workout: WorkoutTotals(
+        duration: 2722.5, activeEnergy: 2_142_208, heartRateAverage: 2.5333, heartRateMaximum: 2.85))
+    let output = try lines([workout], type: .workouts)
+
+    #expect(
+      row(output, 0)
+        == "uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,heartRateAverage,heartRateMaximum"
+    )
+    #expect(row(output, 0) == CSVWriter.workoutHeader)
+    #expect(row(output, 1).hasSuffix(",2722.5,2142208.0,,2.5333,2.85"))
+  }
+
+  @Test func otherTypesKeepTheEightColumnHeader() throws {
+    let output = try lines([makeSample(start: "2026-09-27T12:00:00Z")])
+
+    #expect(row(output, 0) == CSVWriter.header)
+    #expect(CSVWriter.header(for: .steps) == CSVWriter.header)
+    #expect(CSVWriter.header(for: .workouts) == CSVWriter.workoutHeader)
+  }
 }

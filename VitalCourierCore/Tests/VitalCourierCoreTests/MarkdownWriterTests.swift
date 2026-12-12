@@ -664,4 +664,112 @@ import Testing
     #expect(summary.heartRateBPMMin == 48)
     #expect(summary.heartRateBPMMax == 151.6)
   }
+
+  func runningEntry(zone: TimeZone = saoPaulo, start: String = "2026-12-10T07:12:40-03:00") -> WorkoutNoteEntry {
+    WorkoutNoteEntry(
+      start: date(start), timeZone: zone, activity: "running",
+      totals: WorkoutTotals(
+        duration: 2722.5, activeEnergy: 2_142_208, distance: 8210.4, heartRateAverage: 2.5333, heartRateMaximum: 2.85))
+  }
+
+  func strengthEntry() -> WorkoutNoteEntry {
+    WorkoutNoteEntry(
+      start: date("2026-12-10T18:30:00-03:00"), timeZone: saoPaulo, activity: "traditionalStrengthTraining",
+      totals: WorkoutTotals(duration: 2339, activeEnergy: 916_296, heartRateAverage: 118.0 / 60))
+  }
+
+  func workoutSummary(_ entries: [WorkoutNoteEntry]) -> DailySummary {
+    var summary = DailySummary(day: day("2026-12-10"))
+    summary.workouts = entries
+    return summary
+  }
+
+  @Test func workoutKeysFollowSwimmingAndPrecedeRestingEnergy() {
+    var summary = workoutSummary([runningEntry(), strengthEntry()])
+    summary.swimmingDistanceMetres = 1475
+    summary.restingEnergyKcal = 1712
+
+    #expect(
+      text(summary).hasPrefix(
+        """
+        ---
+        date: 2026-12-10
+        vc_swimming_m: 1475
+        vc_workouts: 2
+        vc_workout_minutes: 84
+        vc_workout_kcal: 731
+        vc_resting_energy_kcal: 1712
+        """))
+  }
+
+  @Test func workoutMinutesTruncateAfterTheSum() {
+    let note = text(workoutSummary([runningEntry(), strengthEntry()]))
+
+    #expect(note.contains("vc_workout_minutes: 84\n"))
+    #expect(note.contains("- 07:12 Running, 45 min,"))
+    #expect(note.contains("- 18:30 Strength training, 38 min,"))
+  }
+
+  @Test func theBodyListsTheKeptWorkouts() {
+    let note = text(workoutSummary([runningEntry(), strengthEntry()]))
+
+    #expect(
+      note.hasSuffix(
+        "---\n\n## Workouts\n\n- 07:12 Running, 45 min, 8.21 km, 512 kcal, avg 152 bpm, max 171 bpm\n- 18:30 Strength training, 38 min, 219 kcal, avg 118 bpm\n"
+      ))
+  }
+
+  @Test func workoutKcalIsLeftOutWhenNoWorkoutHasEnergy() {
+    let bare = WorkoutNoteEntry(
+      start: date("2026-12-10T07:12:40-03:00"), timeZone: saoPaulo, activity: "yoga",
+      totals: WorkoutTotals(duration: 600))
+    let note = text(workoutSummary([bare]))
+
+    #expect(note.contains("vc_workouts: 1\n"))
+    #expect(note.contains("vc_workout_minutes: 10\n"))
+    #expect(!note.contains("vc_workout_kcal"))
+    #expect(note.hasSuffix("## Workouts\n\n- 07:12 Yoga, 10 min\n"))
+  }
+
+  @Test func aSwimShowsWholeMetres() {
+    let swim = WorkoutNoteEntry(
+      start: date("2026-12-10T07:12:40-03:00"), timeZone: saoPaulo, activity: "swimming",
+      totals: WorkoutTotals(duration: 1800, distance: 1474.6))
+
+    #expect(text(workoutSummary([swim])).contains("- 07:12 Swimming, 30 min, 1475 m\n"))
+  }
+
+  @Test func aDayWithoutWorkoutsHasNoBody() {
+    var summary = DailySummary(day: day("2026-12-10"))
+    summary.steps = 100
+
+    #expect(text(summary).hasSuffix("vc_schema: 1\n---\n"))
+    #expect(!text(summary).contains("vc_workouts"))
+  }
+
+  @Test func theStartTimeUsesTheEntrysZone() throws {
+    let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+    let entry = runningEntry(zone: tokyo, start: "2026-12-09T22:12:40Z")
+
+    #expect(text(workoutSummary([entry])).contains("- 07:12 Running,"))
+  }
+
+  @Test func anUnknownActivityShowsItsNumber() {
+    let entry = WorkoutNoteEntry(
+      start: date("2026-12-10T07:12:40-03:00"), timeZone: saoPaulo, activity: "unknown(9999)",
+      totals: WorkoutTotals(duration: 600))
+
+    #expect(text(workoutSummary([entry])).contains("- 07:12 Unknown activity (9999), 10 min\n"))
+  }
+
+  @Test func aNoteEntryComesOnlyFromAWorkoutSample() {
+    let workout = makeSample(
+      type: .workouts, start: "2026-12-10T10:12:40Z", end: "2026-12-10T10:50:00Z", value: .category("running"),
+      zone: "Asia/Tokyo", workout: WorkoutTotals(duration: 60))
+    let steps = makeSample(start: "2026-12-10T10:12:40Z")
+
+    #expect(WorkoutNoteEntry(sample: workout, fallbackTimeZone: saoPaulo)?.timeZone.identifier == "Asia/Tokyo")
+    #expect(WorkoutNoteEntry(sample: workout, fallbackTimeZone: saoPaulo)?.activity == "running")
+    #expect(WorkoutNoteEntry(sample: steps, fallbackTimeZone: saoPaulo) == nil)
+  }
 }
