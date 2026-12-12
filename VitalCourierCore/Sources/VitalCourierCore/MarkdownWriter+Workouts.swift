@@ -17,7 +17,9 @@ public struct WorkoutNoteEntry: Equatable, Sendable {
 
   /// Nil unless `sample` is a workout with a category value and totals.
   public init?(sample: HealthSample, fallbackTimeZone: TimeZone) {
-    guard case .category(let activity) = sample.value, let totals = sample.workout else { return nil }
+    guard sample.type == .workouts, case .category(let activity) = sample.value, let totals = sample.workout else {
+      return nil
+    }
     self.init(
       start: sample.start, timeZone: DayAssigner.zone(for: sample, fallback: fallbackTimeZone), activity: activity,
       totals: totals)

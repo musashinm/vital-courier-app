@@ -143,6 +143,21 @@ import Testing
     #expect(workout["heartRateMaximum"] is NSNull)
   }
 
+  @Test func aWorkoutSampleWritesItsDistanceAndHeartRateValues() throws {
+    let totals = WorkoutTotals(
+      duration: 1800, activeEnergy: 900_000, distance: 5000, heartRateAverage: 2.5, heartRateMaximum: 3)
+    let file = try decode(
+      JSONWriter.monthFile(
+        type: .workouts, monthKey: "2026-12", samples: [workoutSample(totals: totals)], timeZone: saoPaulo,
+        generatedAt: date("2026-12-12T15:00:00Z")))
+    let entry = try #require((file["samples"] as? [[String: Any]])?.first)
+    let workout = try #require(entry["workout"] as? [String: Any])
+
+    #expect(workout["distance"] as? Double == 5000)
+    #expect(workout["heartRateAverage"] as? Double == 2.5)
+    #expect(workout["heartRateMaximum"] as? Double == 3)
+  }
+
   @Test func aStepsSampleHasNoWorkoutKey() throws {
     let file = try decode(
       JSONWriter.monthFile(

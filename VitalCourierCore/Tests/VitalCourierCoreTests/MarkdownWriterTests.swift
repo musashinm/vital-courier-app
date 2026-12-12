@@ -812,4 +812,22 @@ import Testing
     #expect(WorkoutNoteEntry(sample: workout, fallbackTimeZone: saoPaulo)?.activity == "running")
     #expect(WorkoutNoteEntry(sample: steps, fallbackTimeZone: saoPaulo) == nil)
   }
+
+  @Test func aNoteEntryRefusesANonWorkoutCategorySampleEvenWithTotals() {
+    let sleep = makeSample(
+      type: .sleep, start: "2026-12-10T10:12:40Z", end: "2026-12-10T10:50:00Z", value: .category("asleepCore"),
+      workout: WorkoutTotals(duration: 60))
+
+    #expect(WorkoutNoteEntry(sample: sleep, fallbackTimeZone: saoPaulo) == nil)
+  }
+
+  @Test func aSampleWithoutAZonePrintsItsStartInTheRunZone() throws {
+    let zoneless = makeSample(
+      type: .workouts, start: "2026-12-10T10:12:40Z", end: "2026-12-10T10:50:00Z", value: .category("running"),
+      workout: WorkoutTotals(duration: 600))
+    let entry = try #require(WorkoutNoteEntry(sample: zoneless, fallbackTimeZone: saoPaulo))
+
+    #expect(entry.timeZone == saoPaulo)
+    #expect(text(workoutSummary([entry])).contains("- 07:12 Running, 10 min\n"))
+  }
 }

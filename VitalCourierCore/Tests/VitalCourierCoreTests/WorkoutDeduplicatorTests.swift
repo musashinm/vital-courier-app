@@ -94,6 +94,14 @@ import Testing
     #expect(keptIDs([watchRun, longerPhone]) == [watchRun.uuid])
   }
 
+  @Test func aSourceTotalCountsItsPhoneWorkoutsToo() {
+    // A's Watch run plus phone run total 40 minutes; B's single Watch run is 30 and overlaps at least half of each.
+    let aWatch = workout("Source A", "07:00", "07:20", device: "Apple Watch")
+    let aPhone = workout("Source A", "07:20", "07:40", device: "iPhone")
+    let bWatch = workout("Source B", "07:05", "07:35", device: "Apple Watch")
+    #expect(keptIDs([aWatch, aPhone, bWatch]) == [aWatch.uuid, aPhone.uuid])
+  }
+
   @Test func theWatchIsFoundByDeviceNotBySourceName() {
     let watchByDevice = workout("Garmin", "07:00", "07:40", device: "Apple Watch")
     let phoneWithWatchInName = workout("Watch Faces", "07:00", "08:00", device: "iPhone")

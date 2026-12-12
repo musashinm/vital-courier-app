@@ -1306,10 +1306,32 @@ import Testing
       enabledTypes: { [.workouts] })
   }
 
-  private func workout(uuid: UUID, start: String, zone: String? = nil, activeEnergy: Double? = nil) -> HealthSample {
+  private func workout(
+    uuid: UUID, start: String, zone: String? = nil, activeEnergy: Double? = nil, distance: Double? = nil
+  ) -> HealthSample {
     makeSample(
       type: .workouts, start: start, end: nil, value: .category("running"), zone: zone, uuid: uuid,
-      workout: WorkoutTotals(duration: 1800, activeEnergy: activeEnergy))
+      workout: WorkoutTotals(duration: 1800, activeEnergy: activeEnergy, distance: distance))
+  }
+
+  @Test func verifyReplacesAWorkoutWhoseDistanceAloneChanged() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let uuid = UUID()
+    let first = workout(uuid: uuid, start: "2026-09-27T10:00:00Z", activeEnergy: 900_000)
+    try store.applyChanges(HealthChanges(added: [first]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.clearDirty(type: .workouts, day: day("2026-09-27"))
+    await health.setSamples(
+      [workout(uuid: uuid, start: "2026-09-27T10:00:00Z", activeEnergy: 900_000, distance: 2000)], for: .workouts)
+
+    _ = await makeWorkoutRunner(store: store, health: health).run(
+      trigger: .appOpen, options: .forTrigger(.appOpen)
+    ) {}
+
+    #expect(try store.samples(type: .workouts, month: "2026-09").first?.workout?.distance == 2000)
+    let entries = try store.dirtyEntries()
+    #expect(entries.map(\.type) == [.workouts])
+    #expect(entries.map(\.day) == [day("2026-09-27")])
   }
 
   @Test func verifyReplacesChangedWorkoutTotals() async throws {

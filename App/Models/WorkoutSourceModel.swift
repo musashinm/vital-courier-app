@@ -45,7 +45,11 @@ final class WorkoutSourceModel {
 
   private static func listing(_ names: [String], including choice: String?) -> [String] {
     guard let choice, !names.contains(choice) else { return names }
-    return (names + [choice]).sorted { $0.caseInsensitiveCompare($1) == .orderedAscending }
+    // The same order as `LocalStore.workoutSourceNames()`: case-insensitive, then plain `<` on a case-only tie.
+    return (names + [choice]).sorted {
+      let order = $0.caseInsensitiveCompare($1)
+      return order == .orderedSame ? $0 < $1 : order == .orderedAscending
+    }
   }
 
   /// The checkmark moves at once; on failure it moves back and the real error shows.

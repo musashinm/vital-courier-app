@@ -157,6 +157,16 @@ private final class SavedSnapshot: @unchecked Sendable {
     #expect(model.selectedDisplayName == "Garmin")
   }
 
+  @Test func loadOrdersNamesThatDifferOnlyInCaseLikeTheStore() async throws {
+    let store = try LocalStore.inMemory()
+    try storeWorkout(source: "strava", in: store)
+    try store.setWorkoutSourcePreference("Strava")
+    let model = WorkoutSourceModel(environment: makeEnvironment(store: store, runner: RecordingRunner()))
+
+    await model.load()
+    #expect(model.names == ["Strava", "strava"])
+  }
+
   @Test func theAppModelRequestsExactlyOneRunWhenAWorkoutSourceIsSaved() async throws {
     let store = try LocalStore.inMemory()
     let runner = RecordingRunner()
