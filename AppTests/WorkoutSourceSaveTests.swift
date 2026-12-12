@@ -28,13 +28,13 @@ private enum RecordedPreference: Equatable {
   case readFailed(String)
 }
 
-/// Holds its first two runs until `openGate(run:)` and records the workout source each run saw at its end.
+/// Reads the workout source in each run, reports the read committed, then holds its first two runs until `openGate(run:)`.
 private actor PreferenceRecordingRunner: ExportRunning {
   private let store: LocalStore
   private let gates = [1: Gate(), 2: Gate()]
   private var runCount = 0
-  private(set) var firstRunStarted = false
-  private(set) var secondRunStarted = false
+  private(set) var firstRunHasRead = false
+  private(set) var secondRunHasRead = false
   private(set) var recordedPreferences: [RecordedPreference] = []
 
   init(store: LocalStore) {
@@ -45,12 +45,7 @@ private actor PreferenceRecordingRunner: ExportRunning {
 
   func run(trigger: Trigger, options: RunOptions, onReadCommitted: @escaping @Sendable () -> Void) async -> RunOutcome {
     runCount += 1
-    if runCount == 1 {
-      firstRunStarted = true
-    } else if runCount == 2 {
-      secondRunStarted = true
-    }
-    await gates[runCount]?.wait()
+    let runNumber = runCount
     do {
       if let source = try store.workoutSourcePreference() {
         recordedPreferences.append(.source(source))
@@ -61,7 +56,14 @@ private actor PreferenceRecordingRunner: ExportRunning {
       recordedPreferences.append(.readFailed("\(error)"))
     }
     onReadCommitted()
-    return RunOutcome(readOutcome: .read, daysWritten: runCount, daysFailed: 0, daysPending: 0, errors: [])
+    // The gate sits after the read and its callback, so a held run has already read the old preference.
+    if runNumber == 1 {
+      firstRunHasRead = true
+    } else if runNumber == 2 {
+      secondRunHasRead = true
+    }
+    await gates[runNumber]?.wait()
+    return RunOutcome(readOutcome: .read, daysWritten: runNumber, daysFailed: 0, daysPending: 0, errors: [])
   }
 }
 
@@ -123,7 +125,7 @@ private func trackCompletion<Value: Sendable>(
     var followUp: Task<RunOutcome, any Error>?
     var save: Task<Void, any Error>?
     do {
-      try await waitUntil { await runner.firstRunStarted }
+      try await waitUntil { await runner.firstRunHasRead }
       followUp = trackCompletion(tracker) { try await environment.request(.observerWake) }
       try await waitUntil { await coordinator.pendingRequestCount == 1 }  // the follow-up is queued
       save = trackCompletion(tracker) { try await environment.setWorkoutSourcePreference("Strava") }
@@ -135,9 +137,9 @@ private func trackCompletion<Value: Sendable>(
       #expect(await coordinator.idleWaiterCount == 1)
       #expect(try store.workoutSourcePreference() == nil)
       #expect(try store.dirtyEntries().isEmpty)
-      // Release run 1 only. The follow-up then starts and stays gated, so the save has no gap to slip through.
+      // Release run 1 only. The follow-up then reads the old preference and stays gated after its read commit, so the save has no gap to slip through.
       await runner.openGate(run: 1)
-      try await waitUntil { await runner.secondRunStarted }
+      try await waitUntil { await runner.secondRunHasRead }
       #expect(await coordinator.idleWaiterCount == 1)
       #expect(try store.workoutSourcePreference() == nil)
       #expect(try store.dirtyEntries().isEmpty)
