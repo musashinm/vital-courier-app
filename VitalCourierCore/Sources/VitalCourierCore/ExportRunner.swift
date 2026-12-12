@@ -260,6 +260,9 @@ public final class ExportRunner: Sendable {
     case .menstrualFlow, .spotting:
       // Never reached: cycle days go through cycleDayUpdate.
       return nil
+    case .workouts:
+      // The kept count lands with the writers (Workouts Plan, Task 4).
+      return nil
     }
   }
 

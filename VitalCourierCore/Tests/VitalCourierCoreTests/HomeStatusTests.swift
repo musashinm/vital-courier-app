@@ -233,9 +233,12 @@ import Testing
     }
   }
 
-  @Test func exactlySevenTypesNeverWarn() {
+  @Test func exactlyEightTypesNeverWarn() {
     #expect(
       Set(HealthType.allCases.filter { !$0.warnsWhenSilent })
-        == [.weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .bloodGlucose, .menstrualFlow, .spotting])
+        == [
+          .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .bloodGlucose, .menstrualFlow, .spotting,
+          .workouts,
+        ])
   }
 }

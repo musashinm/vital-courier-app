@@ -20,7 +20,7 @@ enum CycleRowText {
       .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .breathingDisturbances,
       .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage, .leanBodyMass,
       .bodyMassIndex,
-      .wristTemperature:
+      .wristTemperature, .workouts:
       return ""
     }
   }

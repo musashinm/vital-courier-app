@@ -7,6 +7,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   case walkingRunningDistance
   case cyclingDistance
   case swimmingDistance
+  case workouts
   case restingEnergy
   case flightsClimbed
   case standMinutes
@@ -37,7 +38,8 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   /// Whether Home warns when the type's stored days stop arriving. The types the person adds by hand, and the two cycle types, never warn. No `default`, so a new type has to be classified.
   public var warnsWhenSilent: Bool {
     switch self {
-    case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .bloodGlucose, .menstrualFlow, .spotting:
+    case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .bloodGlucose, .menstrualFlow, .spotting,
+      .workouts:
       false
     case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
       .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
@@ -82,6 +84,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .walkingRunningDistance: "walking-running-distance"
     case .cyclingDistance: "cycling-distance"
     case .swimmingDistance: "swimming-distance"
+    case .workouts: "workouts"
     case .restingEnergy: "resting-energy"
     case .flightsClimbed: "flights-climbed"
     case .standMinutes: "stand-minutes"
@@ -124,7 +127,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateRecovery, .respiratoryRate: "count/s"
     case .bloodGlucose: "g/L"
     case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime, .bodyFatPercentage: "%"
-    case .sleep, .menstrualFlow, .spotting: "category"
+    case .sleep, .menstrualFlow, .spotting, .workouts: "category"
     case .weight, .leanBodyMass: "kg"
     }
   }
@@ -140,7 +143,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
       .average
     case .heartRate, .heartRateVariability, .respiratoryRate, .bloodGlucose, .bloodOxygen: .averageMinMax
     case .sleep, .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature,
-      .breathingDisturbances, .menstrualFlow, .spotting:
+      .breathingDisturbances, .menstrualFlow, .spotting, .workouts:
       nil
     }
   }
@@ -180,6 +183,43 @@ extension SampleValue: Codable {
   }
 }
 
+/// What HealthKit knows about one workout, in SI units: seconds, joules, metres and count/s. Every field but `duration` is nil when Health has no statistic for it.
+public struct WorkoutTotals: Sendable, Equatable, Encodable {
+  public var duration: Double
+  public var activeEnergy: Double?
+  public var distance: Double?
+  public var heartRateAverage: Double?
+  public var heartRateMaximum: Double?
+
+  public init(
+    duration: Double,
+    activeEnergy: Double? = nil,
+    distance: Double? = nil,
+    heartRateAverage: Double? = nil,
+    heartRateMaximum: Double? = nil
+  ) {
+    self.duration = duration
+    self.activeEnergy = activeEnergy
+    self.distance = distance
+    self.heartRateAverage = heartRateAverage
+    self.heartRateMaximum = heartRateMaximum
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case duration, activeEnergy, distance, heartRateAverage, heartRateMaximum
+  }
+
+  /// Writes all five keys, `null` for a missing total.
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(duration, forKey: .duration)
+    try container.encode(activeEnergy, forKey: .activeEnergy)
+    try container.encode(distance, forKey: .distance)
+    try container.encode(heartRateAverage, forKey: .heartRateAverage)
+    try container.encode(heartRateMaximum, forKey: .heartRateMaximum)
+  }
+}
+
 public struct HealthSample: Sendable, Equatable {
   public var uuid: UUID
   public var type: HealthType
@@ -191,6 +231,8 @@ public struct HealthSample: Sendable, Equatable {
   public var metadata: [String: String]
   /// From `HKMetadataKeyTimeZone` when HealthKit has it. Samples read back from `LocalStore` carry the zone their day was computed in.
   public var timeZoneIdentifier: String?
+  /// The totals of a `workouts` sample; nil for every other type.
+  public var workout: WorkoutTotals?
 
   public init(
     uuid: UUID,
@@ -201,7 +243,8 @@ public struct HealthSample: Sendable, Equatable {
     source: String,
     device: String?,
     metadata: [String: String],
-    timeZoneIdentifier: String?
+    timeZoneIdentifier: String?,
+    workout: WorkoutTotals? = nil
   ) {
     self.uuid = uuid
     self.type = type
@@ -212,6 +255,7 @@ public struct HealthSample: Sendable, Equatable {
     self.device = device
     self.metadata = metadata
     self.timeZoneIdentifier = timeZoneIdentifier
+    self.workout = workout
   }
 }
 

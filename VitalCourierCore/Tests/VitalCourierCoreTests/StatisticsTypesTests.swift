@@ -10,6 +10,7 @@ import Testing
     #expect(HealthType.walkingRunningDistance.statisticsAggregation == .sum)
     #expect(HealthType.cyclingDistance.statisticsAggregation == .sum)
     #expect(HealthType.swimmingDistance.statisticsAggregation == .sum)
+    #expect(HealthType.workouts.statisticsAggregation == nil)
     #expect(HealthType.restingEnergy.statisticsAggregation == .sum)
     #expect(HealthType.flightsClimbed.statisticsAggregation == .sum)
     #expect(HealthType.standMinutes.statisticsAggregation == .sum)

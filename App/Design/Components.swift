@@ -166,6 +166,7 @@ extension HealthType {
     case .walkingRunningDistance: String(localized: "Walking + running distance")
     case .cyclingDistance: String(localized: "Cycling distance")
     case .swimmingDistance: String(localized: "Swimming distance")
+    case .workouts: String(localized: "Workouts")
     case .restingEnergy: String(localized: "Resting energy")
     case .flightsClimbed: String(localized: "Flights climbed")
     case .standMinutes: String(localized: "Stand minutes")
@@ -203,6 +204,7 @@ extension HealthType {
     case .walkingRunningDistance: "figure.walk"
     case .cyclingDistance: "figure.outdoor.cycle"
     case .swimmingDistance: "figure.pool.swim"
+    case .workouts: "figure.mixed.cardio"
     case .restingEnergy: "flame.fill"
     case .flightsClimbed: "figure.stairs"
     case .standMinutes: "figure.stand"

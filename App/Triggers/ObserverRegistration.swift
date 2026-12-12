@@ -79,7 +79,7 @@ enum ObserverRegistration {
       .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .breathingDisturbances,
       .bloodGlucose, .bloodOxygen, .sleep, .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex,
       .wristTemperature, .menstrualFlow,
-      .spotting:
+      .spotting, .workouts:
       .immediate
     }
   }

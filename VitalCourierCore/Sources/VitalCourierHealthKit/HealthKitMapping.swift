@@ -19,6 +19,7 @@ public enum HealthKitMapping {
     case .walkingRunningDistance: HKQuantityType(.distanceWalkingRunning)
     case .cyclingDistance: HKQuantityType(.distanceCycling)
     case .swimmingDistance: HKQuantityType(.distanceSwimming)
+    case .workouts: HKObjectType.workoutType()
     case .restingEnergy: HKQuantityType(.basalEnergyBurned)
     case .flightsClimbed: HKQuantityType(.flightsClimbed)
     case .standMinutes: HKQuantityType(.appleStandTime)
@@ -50,7 +51,9 @@ public enum HealthKitMapping {
 
   /// The types Vital Courier asks to read: the base types, plus the cycle types while Cycle tracking is on. Nothing else (design §2; HIG HealthKit page).
   public static func readTypes(for types: [HealthType]) -> Set<HKObjectType> {
-    Set(types.map { sampleType(for: $0) })
+    var readTypes = Set<HKObjectType>(types.map { sampleType(for: $0) })
+    if types.contains(.workouts) { readTypes.formUnion(workoutDistanceReadTypes) }
+    return readTypes
   }
 
   /// The base types, asked for during onboarding.
@@ -74,7 +77,7 @@ public enum HealthKitMapping {
     case .bloodGlucose: .gram().unitDivided(by: .liter())
     case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime, .bodyFatPercentage: .percent()
     case .weight, .leanBodyMass: .gramUnit(with: .kilo)
-    case .sleep, .menstrualFlow, .spotting: nil
+    case .sleep, .menstrualFlow, .spotting, .workouts: nil
     }
   }
 
@@ -97,7 +100,7 @@ public enum HealthKitMapping {
     case .bloodGlucose: .gramUnit(with: .milli).unitDivided(by: .literUnit(with: .deci))
     case .bloodOxygen, .walkingAsymmetry, .doubleSupportTime: .percent()
     case .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature, .breathingDisturbances, .sleep,
-      .menstrualFlow, .spotting:
+      .menstrualFlow, .spotting, .workouts:
       nil
     }
   }
@@ -152,7 +155,7 @@ public enum HealthKitMapping {
       .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
       .heartRateVariability, .heartRateRecovery,
       .cardioFitness, .respiratoryRate, .breathingDisturbances, .bloodGlucose, .bloodOxygen, .sleep, .weight,
-      .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature:
+      .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature, .workouts:
       sleepValueName(rawValue: rawValue)
     }
   }

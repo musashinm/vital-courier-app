@@ -9,7 +9,7 @@ let pendingIdentifiersByCategory: [HealthCategory: [String]] = [
     "cyclingFunctionalThresholdPower", "swimmingStrokeCount", "underwaterDepth",
     "distanceWheelchair", "pushCount", "distanceDownhillSnowSports", "distanceCrossCountrySkiing",
     "crossCountrySkiingSpeed", "distanceRowing", "rowingSpeed", "distancePaddleSports", "paddleSportsSpeed",
-    "distanceSkatingSports", "appleStandHour", "workout",
+    "distanceSkatingSports", "appleStandHour",
   ],
   .bodyMeasurements: [
     "height", "waistCircumference", "hipCircumference", "electrodermalActivity",

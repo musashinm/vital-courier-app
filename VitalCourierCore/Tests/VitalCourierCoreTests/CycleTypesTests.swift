@@ -26,7 +26,8 @@ import Testing
         .wristTemperature,
         .menstrualFlow, .spotting,
       ])
-    #expect(HealthType.baseTypes + HealthType.cycleTypes == HealthType.allCases)
+    // Task 4 of the Workouts Plan restores full equality, when workouts join baseTypes.
+    #expect(HealthType.baseTypes + HealthType.cycleTypes == HealthType.allCases.filter { $0 != .workouts })
   }
 
   @Test func cycleTypesAreCategoriesInTheirOwnFolders() {

@@ -3293,6 +3293,16 @@
         }
       }
     },
+    "Workouts" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exercícios"
+          }
+        }
+      }
+    },
     "Wrist temperature" : {
       "localizations" : {
         "pt-BR" : {
