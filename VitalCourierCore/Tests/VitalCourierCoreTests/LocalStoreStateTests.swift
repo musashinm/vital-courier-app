@@ -201,6 +201,55 @@ import Testing
     #expect(try store.sleepSourcePreference() == nil)
   }
 
+  @Test func workoutSourcePreferenceRoundTrips() throws {
+    let store = try LocalStore.inMemory()
+    #expect(try store.workoutSourcePreference() == nil)
+    try store.setWorkoutSourcePreference("Strava")
+    #expect(try store.workoutSourcePreference() == "Strava")
+    try store.setWorkoutSourcePreference(nil)
+    #expect(try store.workoutSourcePreference() == nil)
+    let rows = try store.dbQueue.read { db in
+      try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM setting WHERE settingKey = 'workoutSourcePreference'")
+    }
+    #expect(rows == 0)
+  }
+
+  private func storeWithWorkoutsOnTwoDaysAndASleepNight() throws -> LocalStore {
+    let store = try LocalStore.inMemory()
+    let workoutOne = makeSample(
+      type: .workouts, start: "2026-12-09T10:00:00Z", end: "2026-12-09T11:00:00Z", value: .category("running"),
+      workout: WorkoutTotals(duration: 3600))
+    let workoutTwo = makeSample(
+      type: .workouts, start: "2026-12-10T10:00:00Z", end: "2026-12-10T11:00:00Z", value: .category("cycling"),
+      workout: WorkoutTotals(duration: 3600))
+    try store.applyChanges(HealthChanges(added: [workoutOne, workoutTwo]), for: .workouts, fallbackTimeZone: saoPaulo)
+    let night = makeSample(
+      type: .sleep, start: "2026-12-10T02:00:00Z", end: "2026-12-10T09:00:00Z", value: .category("asleepCore"),
+      source: "Apple Watch")
+    try store.applyChanges(HealthChanges(added: [night]), for: .sleep, fallbackTimeZone: saoPaulo)
+    for entry in try store.dirtyEntries() { try store.clearDirty(type: entry.type, day: entry.day) }
+    return store
+  }
+
+  @Test func changingTheWorkoutSourceDirtiesEveryWorkoutDayAndNoSleepDay() throws {
+    let store = try storeWithWorkoutsOnTwoDaysAndASleepNight()
+    #expect(try store.dirtyEntries().isEmpty)
+    try store.setWorkoutSourcePreference("Strava")
+    #expect(
+      Set(try store.dirtyEntries()) == [
+        DirtyEntry(type: .workouts, day: day("2026-12-09"), fresh: false),
+        DirtyEntry(type: .workouts, day: day("2026-12-10"), fresh: false),
+      ])
+  }
+
+  @Test func anUnchangedWorkoutSourceMarksNothing() throws {
+    let store = try storeWithWorkoutsOnTwoDaysAndASleepNight()
+    try store.setWorkoutSourcePreference("Strava")
+    for entry in try store.dirtyEntries() { try store.clearDirty(type: entry.type, day: entry.day) }
+    try store.setWorkoutSourcePreference("Strava")
+    #expect(try store.dirtyEntries().isEmpty)
+  }
+
   @Test func keepsRunHistoryNewestFirst() throws {
     let store = try LocalStore.inMemory()
     var older = RunRecord(

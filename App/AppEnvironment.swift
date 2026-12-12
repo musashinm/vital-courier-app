@@ -40,14 +40,21 @@ final class AppEnvironment: Sendable {
   private let observersStarted = Mutex(false)
   private let cycleTrackingTransition = CycleTrackingTransition()
 
-  init() {
+  convenience init() {
     let settings = AppSettings(storage: StandardUserDefaultsStorage())
     let folderAccess = FolderAccess(settings: settings)
     let health = HealthKitSource { await MainActor.run { UIApplication.shared.isProtectedDataAvailable } }
+    self.init(
+      settings: settings, folderAccess: folderAccess, health: health,
+      storeState: Self.openStore(health: health, folderAccess: folderAccess, settings: settings))
+  }
+
+  /// The designated initializer, also what tests use to hand in an in-memory store and a coordinator with a gated runner.
+  init(settings: AppSettings, folderAccess: FolderAccess, health: HealthKitSource, storeState: StoreState) {
     self.settings = settings
     self.folderAccess = folderAccess
     self.health = health
-    storeState = Mutex(Self.openStore(health: health, folderAccess: folderAccess, settings: settings))
+    self.storeState = Mutex(storeState)
     drainPendingProtectionFailures()
   }
 
@@ -160,6 +167,23 @@ final class AppEnvironment: Sendable {
       // `clearLocalCopy` protects the files after its write (Task 3A). A failure is saved to run history here, inside the exclusive block, before any run can start.
       try store.clearLocalCopy()
       settings.awaitingRereadAfterClear = true
+      self.recordProtectionFailures(in: store)
+    }
+  }
+
+  /// Settings "Workout source": waits until no run is active and nothing is queued, then saves. A run that read the old choice must not mark a day fresh after the save has dirtied it, or the rebuild would be lost (spec, Duplicates).
+  func setWorkoutSourcePreference(_ source: String?) async throws {
+    let store: LocalStore
+    let coordinator: TriggerCoordinator
+    switch storeStateNow {
+    case .ready(let readyStore, let readyCoordinator):
+      store = readyStore
+      coordinator = readyCoordinator
+    case .blocked(let errorText):
+      throw AppEnvironmentError.storeBlocked(errorText)
+    }
+    try await coordinator.exclusive {
+      try store.setWorkoutSourcePreference(source)
       self.recordProtectionFailures(in: store)
     }
   }

@@ -89,6 +89,17 @@ import Testing
     #expect(try store.dailyValuesFailureStreakStart() == nil)
   }
 
+  @Test func workoutSourceNamesAreDistinctAndSorted() throws {
+    let store = try LocalStore.inMemory()
+    let workouts = ["strava", "Apple Watch", "Strava", "Apple Watch"].enumerated().map { index, source in
+      makeSample(
+        type: .workouts, start: "2026-12-10T0\(index):00:00Z", end: "2026-12-10T0\(index):30:00Z",
+        value: .category("running"), source: source, workout: WorkoutTotals(duration: 1800))
+    }
+    try store.applyChanges(HealthChanges(added: workouts), for: .workouts, fallbackTimeZone: saoPaulo)
+    #expect(try store.workoutSourceNames() == ["Apple Watch", "Strava", "strava"])
+  }
+
   @Test func sleepSourceNamesAreDistinctAndSortedIgnoringCase() throws {
     let store = try LocalStore.inMemory()
     let sleep = [
