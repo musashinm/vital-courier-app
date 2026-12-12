@@ -309,7 +309,7 @@ public final class LocalStore: Sendable {
             valueNumber, valueText, sample.source, sample.device, metadata,
             zone.identifier, sampleDay.description, sampleDay.monthKey,
           ])
-        if let totals = sample.workout {
+        if sample.type == .workouts, let totals = sample.workout {
           try db.execute(
             sql: """
               INSERT INTO workout (uuid, durationSeconds, activeEnergyJoules, distanceMetres, heartRateAverage, heartRateMaximum)
@@ -469,7 +469,7 @@ public final class LocalStore: Sendable {
       try Row.fetchAll(
         db,
         sql: """
-          \(Self.sampleWithTotalsSelect)
+          \(Self.sampleSelect(for: type))
           WHERE sample.type = ? AND sample.month = ? ORDER BY sample.startTime, sample.uuid
           """,
         arguments: [type.rawValue, monthKey]
@@ -482,7 +482,7 @@ public final class LocalStore: Sendable {
       try Row.fetchAll(
         db,
         sql: """
-          \(Self.sampleWithTotalsSelect)
+          \(Self.sampleSelect(for: type))
           WHERE sample.type = ? AND sample.day >= ? AND sample.day <= ? ORDER BY sample.startTime, sample.uuid
           """,
         arguments: [type.rawValue, fromDay.description, toDay.description]
@@ -490,7 +490,11 @@ public final class LocalStore: Sendable {
     }
   }
 
-  /// The sample columns plus the workout totals; every other type gets null totals from the left join.
+  /// Workouts read the sample columns plus their totals; every other type keeps the plain select, so it pays nothing for the side table.
+  private static func sampleSelect(for type: HealthType) -> String {
+    type == .workouts ? sampleWithTotalsSelect : "SELECT sample.* FROM sample"
+  }
+
   private static let sampleWithTotalsSelect = """
     SELECT sample.*, workout.durationSeconds, workout.activeEnergyJoules, workout.distanceMetres,
         workout.heartRateAverage, workout.heartRateMaximum
@@ -575,7 +579,7 @@ public final class LocalStore: Sendable {
     let startTime: Double = row["startTime"]
     let endTime: Double = row["endTime"]
     var workout: WorkoutTotals?
-    // Only the joined reads carry the totals columns; the plain `SELECT *` reads never return workouts.
+    // Only the workout reads join the totals columns; the plain reads carry none, so their workout stays nil.
     if row.hasColumn("durationSeconds") {
       let duration: Double? = row["durationSeconds"]
       if let duration {

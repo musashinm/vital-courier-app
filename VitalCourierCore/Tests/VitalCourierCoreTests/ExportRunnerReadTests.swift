@@ -1263,8 +1263,8 @@ import Testing
     #expect(try lastRecord(store).changedTypes == [.steps])
   }
 
-  func makeWorkoutRunner(store: LocalStore, health: FakeHealthSource) -> ExportRunner {
-    let fixedNow = now
+  func makeWorkoutRunner(store: LocalStore, health: FakeHealthSource, runAt: Date? = nil) -> ExportRunner {
+    let fixedNow = runAt ?? now
     return ExportRunner(
       store: store, health: health, destination: { nil }, now: { fixedNow }, timeZone: { saoPaulo },
       enabledTypes: { [.workouts] })
@@ -1315,19 +1315,20 @@ import Testing
     let store = try LocalStore.inMemory()
     let health = FakeHealthSource()
     let uuid = UUID()
-    // 01:00 on 2026-09-30 in Tokyo, which is still the 29th in Sao Paulo.
-    let stored = workout(uuid: uuid, start: "2026-09-29T16:00:00Z", zone: "Asia/Tokyo")
+    // 01:00 on 2026-10-01 in Tokyo, still 13:00 on 2026-09-30 in Sao Paulo. The run is at 22:00 on the 30th in Sao Paulo,
+    // so the stored day (October 1) is outside the Sao Paulo date range while the start time is inside the window.
+    let stored = workout(uuid: uuid, start: "2026-09-30T16:00:00Z", zone: "Asia/Tokyo")
     try store.applyChanges(HealthChanges(added: [stored]), for: .workouts, fallbackTimeZone: saoPaulo)
-    try store.clearDirty(type: .workouts, day: day("2026-09-30"))
+    try store.clearDirty(type: .workouts, day: day("2026-10-01"))
     await health.setSamples(
-      [workout(uuid: uuid, start: "2026-09-29T16:00:00Z", zone: "Asia/Tokyo", activeEnergy: 700_000)], for: .workouts)
+      [workout(uuid: uuid, start: "2026-09-30T16:00:00Z", zone: "Asia/Tokyo", activeEnergy: 700_000)], for: .workouts)
 
-    _ = await makeWorkoutRunner(store: store, health: health).run(
+    _ = await makeWorkoutRunner(store: store, health: health, runAt: date("2026-10-01T01:00:00Z")).run(
       trigger: .appOpen, options: .forTrigger(.appOpen)
     ) {}
 
-    #expect(try store.samples(type: .workouts, month: "2026-09").first?.workout?.activeEnergy == 700_000)
+    #expect(try store.samples(type: .workouts, month: "2026-10").first?.workout?.activeEnergy == 700_000)
     let entries = try store.dirtyEntries()
-    #expect(entries.map(\.day) == [day("2026-09-30")])
+    #expect(entries.map(\.day) == [day("2026-10-01")])
   }
 }
