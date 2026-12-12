@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import VitalCourierCore
+@_spi(Testing) import VitalCourierCore
 import VitalCourierHealthKit
 
 @testable import VitalCourier
@@ -16,6 +16,26 @@ private actor RecordingRunner: ExportRunning {
   }
 }
 
+/// Holds every run after its read commit until `open()`, so a save made meanwhile has to wait for it.
+private actor GatedRunner: ExportRunning {
+  private var isOpen = false
+  private var waiters: [CheckedContinuation<Void, Never>] = []
+  private(set) var runCount = 0
+
+  func open() {
+    isOpen = true
+    for waiter in waiters { waiter.resume() }
+    waiters = []
+  }
+
+  func run(trigger: Trigger, options: RunOptions, onReadCommitted: @escaping @Sendable () -> Void) async -> RunOutcome {
+    runCount += 1
+    onReadCommitted()
+    if !isOpen { await withCheckedContinuation { waiters.append($0) } }
+    return RunOutcome(readOutcome: .read, daysWritten: 0, daysFailed: 0, daysPending: 0, errors: [])
+  }
+}
+
 /// Polls every 10 ms for at most 5 s; records an issue and throws on timeout.
 private func waitUntil(_ condition: @escaping @MainActor () async throws -> Bool) async throws {
   for _ in 0..<500 {
@@ -26,12 +46,16 @@ private func waitUntil(_ condition: @escaping @MainActor () async throws -> Bool
   throw CancellationError()
 }
 
-private func makeEnvironment(store: LocalStore, runner: RecordingRunner) -> AppEnvironment {
+private func makeEnvironment(store: LocalStore, runner: any ExportRunning) -> AppEnvironment {
+  makeEnvironment(store: store, coordinator: TriggerCoordinator(runner: runner))
+}
+
+private func makeEnvironment(store: LocalStore, coordinator: TriggerCoordinator) -> AppEnvironment {
   let settings = AppSettings(storage: InMemoryStorage())
   return AppEnvironment(
     settings: settings, folderAccess: FolderAccess(settings: settings),
     health: HealthKitSource(protectedDataAvailable: { true }),
-    storeState: .ready(store: store, coordinator: TriggerCoordinator(runner: runner)))
+    storeState: .ready(store: store, coordinator: coordinator))
 }
 
 private func storeWorkout(source: String, in store: LocalStore) throws {
@@ -51,32 +75,56 @@ private final class SavedSnapshot: @unchecked Sendable {
 
 @MainActor
 @Suite struct WorkoutSourceModelTests {
-  @Test func choosingASourceSavesItThenCallsOnSaved() async throws {
+  @Test func choosingASourceWaitsForTheActiveRunThenSavesAndCallsOnSaved() async throws {
     let store = try LocalStore.inMemory()
-    let model = WorkoutSourceModel(environment: makeEnvironment(store: store, runner: RecordingRunner()))
+    let runner = GatedRunner()
+    let coordinator = TriggerCoordinator(runner: runner)
+    let environment = makeEnvironment(store: store, coordinator: coordinator)
+    let model = WorkoutSourceModel(environment: environment)
     let snapshot = SavedSnapshot()
     model.onSaved = {
       snapshot.wasCalled = true
       snapshot.preferenceAtThatMoment = try? store.workoutSourcePreference()
     }
-    model.choose("Strava")
-    try await waitUntil { snapshot.wasCalled && !model.isSaving }
+    let activeRun = Task { try await environment.request(.appOpen) }
+    do {
+      try await waitUntil { await runner.runCount == 1 }
+      model.choose("Strava")
+      try await waitUntil { await coordinator.idleWaiterCount == 1 }
+      // The save is parked behind the run: nothing stored, nobody told.
+      #expect(try store.workoutSourcePreference() == nil)
+      #expect(!snapshot.wasCalled)
+      #expect(model.isSaving)
+      #expect(model.selected == "Strava")
+      await runner.open()
+      try await waitUntil { snapshot.wasCalled && !model.isSaving }
+    } catch {
+      await runner.open()
+      activeRun.cancel()
+      throw error
+    }
+    _ = try await activeRun.value
     #expect(snapshot.preferenceAtThatMoment == "Strava")
+    #expect(try store.workoutSourcePreference() == "Strava")
     #expect(model.selected == "Strava")
     #expect(model.saveError == nil)
   }
 
-  @Test func aFailedSaveMovesTheCheckmarkBack() async throws {
+  @Test func aFailedSaveMovesTheCheckmarkBackToTheEarlierChoice() async throws {
     let settings = AppSettings(storage: InMemoryStorage())
     let environment = AppEnvironment(
       settings: settings, folderAccess: FolderAccess(settings: settings),
       health: HealthKitSource(protectedDataAvailable: { true }), storeState: .blocked(errorText: "test"))
     let model = WorkoutSourceModel(environment: environment)
+    model.selected = "Apple Watch"
     let snapshot = SavedSnapshot()
     model.onSaved = { snapshot.wasCalled = true }
     model.choose("Strava")
+    #expect(model.selected == "Strava")
+    #expect(model.isSaving)
     try await waitUntil { model.saveError != nil && !model.isSaving }
-    #expect(model.selected == nil)
+    #expect(model.selected == "Apple Watch")
+    #expect(model.names.contains("Apple Watch"))
     #expect(!snapshot.wasCalled)
   }
 
@@ -97,15 +145,28 @@ private final class SavedSnapshot: @unchecked Sendable {
     #expect(model.selectedDisplayName == "Strava")
   }
 
-  @Test func theAppModelRequestsARunWhenAWorkoutSourceIsSaved() async throws {
+  @Test func loadKeepsASavedSourceThatHasNoSamplesLeft() async throws {
+    let store = try LocalStore.inMemory()
+    try storeWorkout(source: "Strava", in: store)
+    try store.setWorkoutSourcePreference("Garmin")
+    let model = WorkoutSourceModel(environment: makeEnvironment(store: store, runner: RecordingRunner()))
+
+    await model.load()
+    #expect(model.names == ["Garmin", "Strava"])
+    #expect(model.selected == "Garmin")
+    #expect(model.selectedDisplayName == "Garmin")
+  }
+
+  @Test func theAppModelRequestsExactlyOneRunWhenAWorkoutSourceIsSaved() async throws {
     let store = try LocalStore.inMemory()
     let runner = RecordingRunner()
     let model = AppModel(environment: makeEnvironment(store: store, runner: runner))
     model.phase = .ready
     model.workoutSources.choose("Strava")
     try await waitUntil { await runner.triggers.count >= 1 }
-    // Give a wrongly doubled request time to show up before asserting exactly one.
-    try await Task.sleep(for: .milliseconds(200))
+    // The run ending (flag down) is the signal that nothing more is coming from this request.
+    try await waitUntil { !model.isAppOpenRunActive }
+    #expect(model.appOpenRunRequestCount == 1)
     #expect(await runner.triggers == [.appOpen])
   }
 }

@@ -50,6 +50,8 @@ final class AppModel {
   var statusError: String?
   var awaitingReread = false
   var isAppOpenRunActive = false
+  /// How many app-open runs were asked for (including ones merged into a run in flight). Tests use it to catch a doubled request the merge would hide.
+  private(set) var appOpenRunRequestCount = 0
   /// Days with a pending mark for an enabled type. Separate from `snapshot`, which is nil during the first sync.
   var pendingDayCount = 0
   /// Runs started by a Settings change (Cycle tracking) that are still in flight, so Home shows the running state during a backfill.
@@ -241,6 +243,7 @@ final class AppModel {
   /// Opening the app requests the app-open run; a second one never starts while one is in flight (design §3). A request made during a run is remembered and runs once more after it, without Home leaving the running state in between.
   func requestAppOpenRun() {
     guard phase == .ready else { return }
+    appOpenRunRequestCount += 1
     guard !isAppOpenRunActive else {
       appOpenRequestedDuringRun = true
       return
