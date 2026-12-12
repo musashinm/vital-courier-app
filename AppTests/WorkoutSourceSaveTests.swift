@@ -28,29 +28,29 @@ private enum RecordedPreference: Equatable {
   case readFailed(String)
 }
 
-/// Holds its first run until `openGate()` and records the workout source each run saw at its end.
+/// Holds its first two runs until `openGate(run:)` and records the workout source each run saw at its end.
 private actor PreferenceRecordingRunner: ExportRunning {
   private let store: LocalStore
-  private let gate = Gate()
+  private let gates = [1: Gate(), 2: Gate()]
   private var runCount = 0
   private(set) var firstRunStarted = false
+  private(set) var secondRunStarted = false
   private(set) var recordedPreferences: [RecordedPreference] = []
 
   init(store: LocalStore) {
     self.store = store
   }
 
-  func openGate() async { await gate.open() }
+  func openGate(run: Int) async { await gates[run]?.open() }
 
   func run(trigger: Trigger, options: RunOptions, onReadCommitted: @escaping @Sendable () -> Void) async -> RunOutcome {
     runCount += 1
     if runCount == 1 {
       firstRunStarted = true
+    } else if runCount == 2 {
+      secondRunStarted = true
     }
-    onReadCommitted()
-    if runCount == 1 {
-      await gate.wait()
-    }
+    await gates[runCount]?.wait()
     do {
       if let source = try store.workoutSourcePreference() {
         recordedPreferences.append(.source(source))
@@ -60,6 +60,7 @@ private actor PreferenceRecordingRunner: ExportRunning {
     } catch {
       recordedPreferences.append(.readFailed("\(error)"))
     }
+    onReadCommitted()
     return RunOutcome(readOutcome: .read, daysWritten: runCount, daysFailed: 0, daysPending: 0, errors: [])
   }
 }
@@ -134,12 +135,19 @@ private func trackCompletion<Value: Sendable>(
       #expect(await coordinator.idleWaiterCount == 1)
       #expect(try store.workoutSourcePreference() == nil)
       #expect(try store.dirtyEntries().isEmpty)
-      await runner.openGate()
+      // Release run 1 only. The follow-up then starts and stays gated, so the save has no gap to slip through.
+      await runner.openGate(run: 1)
+      try await waitUntil { await runner.secondRunStarted }
+      #expect(await coordinator.idleWaiterCount == 1)
+      #expect(try store.workoutSourcePreference() == nil)
+      #expect(try store.dirtyEntries().isEmpty)
+      await runner.openGate(run: 2)
       // All three tasks must finish within the bounded wait; a stuck one fails here, not in an unbounded `.value`.
       try await waitUntil { await tracker.count == 3 }
     } catch {
       // A failed wait or read must not leave run 1 suspended on the gate or a task awaited forever.
-      await runner.openGate()
+      await runner.openGate(run: 1)
+      await runner.openGate(run: 2)
       firstRun.cancel()
       followUp?.cancel()
       save?.cancel()

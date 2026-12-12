@@ -231,10 +231,30 @@ import Testing
     return store
   }
 
+  /// Marks 2026-12-09 fresh and leaves 2026-12-10 without any mark, so a change has to turn a fresh mark stale and add a missing one.
+  private func makeOneWorkoutDayFresh(_ store: LocalStore) throws {
+    for entry in try store.dirtyEntries() { try store.clearDirty(type: entry.type, day: entry.day) }
+    try store.saveDailyValue(DailyValue(value: 1), type: .workouts, day: day("2026-12-09"))
+    #expect(try store.dirtyEntries() == [DirtyEntry(type: .workouts, day: day("2026-12-09"), fresh: true)])
+  }
+
   @Test func changingTheWorkoutSourceDirtiesEveryWorkoutDayAndNoSleepDay() throws {
     let store = try storeWithWorkoutsOnTwoDaysAndASleepNight()
-    #expect(try store.dirtyEntries().isEmpty)
+    try makeOneWorkoutDayFresh(store)
     try store.setWorkoutSourcePreference("Strava")
+    #expect(
+      Set(try store.dirtyEntries()) == [
+        DirtyEntry(type: .workouts, day: day("2026-12-09"), fresh: false),
+        DirtyEntry(type: .workouts, day: day("2026-12-10"), fresh: false),
+      ])
+  }
+
+  @Test func returningToAutomaticDirtiesEveryWorkoutDay() throws {
+    let store = try storeWithWorkoutsOnTwoDaysAndASleepNight()
+    try store.setWorkoutSourcePreference("Strava")
+    try makeOneWorkoutDayFresh(store)
+    try store.setWorkoutSourcePreference(nil)
+    #expect(try store.workoutSourcePreference() == nil)
     #expect(
       Set(try store.dirtyEntries()) == [
         DirtyEntry(type: .workouts, day: day("2026-12-09"), fresh: false),

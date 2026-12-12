@@ -49,11 +49,26 @@ import Testing
     #expect(keptIDs([first, second]) == [first.uuid, second.uuid])
   }
 
+  @Test func sameSourceOverlapDoesNotPullAStandaloneWorkoutIntoAGroup() {
+    // Strava A and B overlap each other but only B overlaps Garmin C, so A stays alone and the Garmin run wins B's group.
+    let stravaA = workout("Strava", "07:00", "08:00")
+    let stravaB = workout("Strava", "07:20", "08:20")
+    let garminC = workout("Garmin", "07:50", "09:20")
+    #expect(keptIDs([stravaA, stravaB, garminC]) == [stravaA.uuid, garminC.uuid])
+  }
+
   @Test func aZeroLengthWorkoutIsKeptAndChainsNothing() {
-    let zero = workout("Strava", "09:00", "09:00")
     let watchRun = workout(watch, "07:00", "08:00")
+    let zeroInside = workout("Strava", "07:30", "07:30")
     let phoneRun = workout("iPhone", "07:10", "07:50")
-    #expect(keptIDs([zero, watchRun, phoneRun]) == [zero.uuid, watchRun.uuid])
+    #expect(keptIDs([zeroInside, watchRun, phoneRun]) == [zeroInside.uuid, watchRun.uuid])
+  }
+
+  @Test func aZeroLengthWorkoutBetweenTouchingWorkoutsStaysAlone() {
+    let before = workout(watch, "07:00", "08:00")
+    let zeroAtBoundary = workout("Strava", "08:00", "08:00")
+    let after = workout("Garmin", "08:00", "09:00")
+    #expect(keptIDs([before, zeroAtBoundary, after]) == [before.uuid, zeroAtBoundary.uuid, after.uuid])
   }
 
   @Test func aChainKeepsTheWinningSourcesWorkouts() {
@@ -77,6 +92,12 @@ import Testing
     let watchRun = workout(watch, "07:00", "07:40")
     let longerPhone = workout("Strava", "07:00", "08:00")
     #expect(keptIDs([watchRun, longerPhone]) == [watchRun.uuid])
+  }
+
+  @Test func theWatchIsFoundByDeviceNotBySourceName() {
+    let watchByDevice = workout("Garmin", "07:00", "07:40", device: "Apple Watch")
+    let phoneWithWatchInName = workout("Watch Faces", "07:00", "08:00", device: "iPhone")
+    #expect(keptIDs([watchByDevice, phoneWithWatchInName]) == [watchByDevice.uuid])
   }
 
   @Test func twoWatchSourcesRankByTotalDuration() {
