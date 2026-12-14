@@ -3,6 +3,25 @@ import GRDB
 
 extension LocalStore {
   static let workoutSourceSettingKey = "workoutSourcePreference"
+  static let workoutEffortBackfillSettingKey = "workoutEffortBackfillDone"
+
+  public func workoutEffortBackfillDone() throws -> Bool {
+    try dbQueue.read { db in
+      try String.fetchOne(
+        db, sql: "SELECT settingValue FROM setting WHERE settingKey = ?",
+        arguments: [Self.workoutEffortBackfillSettingKey]) != nil
+    }
+  }
+
+  /// Dirties every stored workout day and records the backfill as done, in one transaction, so the marks are durable before the row exists.
+  public func completeWorkoutEffortBackfill() throws {
+    try write { db in
+      try Self.markEveryWorkoutDayDirty(db)
+      try db.execute(
+        sql: "INSERT INTO setting (settingKey, settingValue) VALUES (?, '1') ON CONFLICT(settingKey) DO NOTHING",
+        arguments: [Self.workoutEffortBackfillSettingKey])
+    }
+  }
 
   /// Dirties the stored day of every stored workout, whichever source the note keeps for it.
   static func markEveryWorkoutDayDirty(_ db: Database) throws {

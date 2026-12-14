@@ -20,11 +20,14 @@ public struct RunOptions: Equatable, Sendable {
   public var read: Bool
   public var verify: VerifyScope
   public var markAllDirty: Bool
+  /// An app-open asks for the one-time effort backfill if it is still due. The run decides (Workout Effort Scores Spec, Backfill and file rewrite).
+  public var workoutEffortBackfill: Bool
 
-  public init(read: Bool, verify: VerifyScope, markAllDirty: Bool) {
+  public init(read: Bool, verify: VerifyScope, markAllDirty: Bool, workoutEffortBackfill: Bool = false) {
     self.read = read
     self.verify = verify
     self.markAllDirty = markAllDirty
+    self.workoutEffortBackfill = workoutEffortBackfill
   }
 
   /// Spec, Data flow, Triggers table. Reading always also needs HealthKit to be readable.
@@ -39,7 +42,8 @@ public struct RunOptions: Equatable, Sendable {
 
   public func merged(with other: RunOptions) -> RunOptions {
     RunOptions(
-      read: read || other.read, verify: max(verify, other.verify), markAllDirty: markAllDirty || other.markAllDirty)
+      read: read || other.read, verify: max(verify, other.verify), markAllDirty: markAllDirty || other.markAllDirty,
+      workoutEffortBackfill: workoutEffortBackfill || other.workoutEffortBackfill)
   }
 }
 

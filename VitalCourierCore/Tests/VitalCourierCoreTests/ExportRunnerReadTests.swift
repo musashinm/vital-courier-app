@@ -559,6 +559,20 @@ import Testing
         == RunOptions(read: true, verify: .last30Days, markAllDirty: false))
   }
 
+  @Test func mergingKeepsTheBackfillWhenEitherAsks() {
+    let asking = RunOptions(read: true, verify: .none, markAllDirty: false, workoutEffortBackfill: true)
+    let quiet = RunOptions(read: true, verify: .none, markAllDirty: false)
+    #expect(quiet.merged(with: asking).workoutEffortBackfill)
+    #expect(asking.merged(with: quiet).workoutEffortBackfill)
+    #expect(!quiet.merged(with: quiet).workoutEffortBackfill)
+  }
+
+  @Test func noTriggerAsksForTheBackfillYet() {
+    for trigger in Trigger.allCases {
+      #expect(!RunOptions.forTrigger(trigger).workoutEffortBackfill)
+    }
+  }
+
   @Test func anExerciseDayStoresTheStatisticSumInMinutes() async throws {
     let store = try LocalStore.inMemory()
     let health = FakeHealthSource()

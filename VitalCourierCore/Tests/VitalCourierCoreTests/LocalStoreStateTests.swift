@@ -12,6 +12,56 @@ import Testing
     return store
   }
 
+  func storeWithTwoWorkoutDaysAndStepsCleared() throws -> LocalStore {
+    let store = try LocalStore.inMemory()
+    try store.applyChanges(
+      HealthChanges(added: [
+        makeSample(type: .workouts, start: "2026-10-10T12:00:00Z", workout: WorkoutTotals(duration: 1800)),
+        makeSample(type: .workouts, start: "2026-11-05T12:00:00Z", workout: WorkoutTotals(duration: 1800)),
+      ]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.applyChanges(
+      HealthChanges(added: [makeSample(start: "2026-10-10T12:00:00Z")]), for: .steps, fallbackTimeZone: saoPaulo)
+    for entry in try store.dirtyEntries() { try store.clearDirty(type: entry.type, day: entry.day) }
+    #expect(try store.dirtyEntries().isEmpty)
+    return store
+  }
+
+  @Test func theBackfillRowIsAbsentByDefault() throws {
+    #expect(try LocalStore.inMemory().workoutEffortBackfillDone() == false)
+  }
+
+  @Test func completingTheBackfillWritesTheRowAndDirtiesOnlyWorkoutDays() throws {
+    let store = try storeWithTwoWorkoutDaysAndStepsCleared()
+    try store.completeWorkoutEffortBackfill()
+
+    #expect(try store.workoutEffortBackfillDone())
+    #expect(
+      Set(try store.dirtyEntries()) == [
+        DirtyEntry(type: .workouts, day: day("2026-10-10"), fresh: false),
+        DirtyEntry(type: .workouts, day: day("2026-11-05"), fresh: false),
+      ])
+  }
+
+  @Test func theBackfillRowSurvivesClearLocalCopy() throws {
+    let store = try storeWithTwoWorkoutDaysAndStepsCleared()
+    try store.completeWorkoutEffortBackfill()
+    try store.clearLocalCopy()
+
+    #expect(try store.workoutEffortBackfillDone())
+  }
+
+  @Test func completingTwiceKeepsOneRow() throws {
+    let store = try storeWithTwoWorkoutDaysAndStepsCleared()
+    try store.completeWorkoutEffortBackfill()
+    try store.completeWorkoutEffortBackfill()
+
+    #expect(try store.workoutEffortBackfillDone())
+    let rows = try store.dbQueue.read { db in
+      try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM setting WHERE settingKey = 'workoutEffortBackfillDone'")
+    }
+    #expect(rows == 1)
+  }
+
   @Test func savingADailyValueMarksItsEntryFresh() throws {
     let store = try storeWithOneDirtyStepsDay()
     try store.saveDailyValue(DailyValue(value: 8412), type: .steps, day: day("2026-09-27"))
