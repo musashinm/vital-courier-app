@@ -34,7 +34,8 @@ public struct RunOptions: Equatable, Sendable {
   public static func forTrigger(_ trigger: Trigger) -> RunOptions {
     switch trigger {
     case .observerWake: RunOptions(read: true, verify: .none, markAllDirty: false)
-    case .appOpen, .backgroundRefresh: RunOptions(read: true, verify: .last30Days, markAllDirty: false)
+    case .appOpen: RunOptions(read: true, verify: .last30Days, markAllDirty: false, workoutEffortBackfill: true)
+    case .backgroundRefresh: RunOptions(read: true, verify: .last30Days, markAllDirty: false)
     case .appIntent: RunOptions(read: false, verify: .none, markAllDirty: false)
     case .rebuildAll: RunOptions(read: true, verify: .allDates, markAllDirty: true)
     }

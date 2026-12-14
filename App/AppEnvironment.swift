@@ -79,7 +79,8 @@ final class AppEnvironment: Sendable {
         },
         exportFormats: { settings.exportFormats },
         coveredExportFormats: { settings.exportFormatsCovered },
-        setCoveredExportFormats: { settings.exportFormatsCovered = $0 }
+        setCoveredExportFormats: { settings.exportFormatsCovered = $0 },
+        workoutEffortBackfillAllowed: { settings.workoutEffortTypesAskedAbout }
       )
       return .ready(store: store, coordinator: TriggerCoordinator(runner: runner))
     } catch {

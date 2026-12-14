@@ -60,6 +60,11 @@ extension MarkdownWriter {
     if let joules = totals.activeEnergy { line += ", \(noDecimals(joules / joulesPerKilocalorie)) kcal" }
     if let perSecond = totals.heartRateAverage { line += ", avg \(noDecimals(perSecond * 60)) bpm" }
     if let perSecond = totals.heartRateMaximum { line += ", max \(noDecimals(perSecond * 60)) bpm" }
+    if let rating = totals.effortScore {
+      line += ", effort \(noDecimals(rating))"
+    } else if let estimate = totals.estimatedEffortScore {
+      line += ", effort \(noDecimals(estimate)) (estimated)"
+    }
     return line
   }
 

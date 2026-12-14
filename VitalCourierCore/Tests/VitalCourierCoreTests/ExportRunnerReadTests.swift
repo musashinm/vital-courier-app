@@ -549,14 +549,16 @@ import Testing
 
   @Test func triggerOptionsMatchTheSpec() {
     #expect(RunOptions.forTrigger(.observerWake) == RunOptions(read: true, verify: .none, markAllDirty: false))
-    #expect(RunOptions.forTrigger(.appOpen) == RunOptions(read: true, verify: .last30Days, markAllDirty: false))
+    #expect(
+      RunOptions.forTrigger(.appOpen)
+        == RunOptions(read: true, verify: .last30Days, markAllDirty: false, workoutEffortBackfill: true))
     #expect(
       RunOptions.forTrigger(.backgroundRefresh) == RunOptions(read: true, verify: .last30Days, markAllDirty: false))
     #expect(RunOptions.forTrigger(.appIntent) == RunOptions(read: false, verify: .none, markAllDirty: false))
     #expect(RunOptions.forTrigger(.rebuildAll) == RunOptions(read: true, verify: .allDates, markAllDirty: true))
     #expect(
       RunOptions.forTrigger(.appIntent).merged(with: .forTrigger(.appOpen))
-        == RunOptions(read: true, verify: .last30Days, markAllDirty: false))
+        == RunOptions(read: true, verify: .last30Days, markAllDirty: false, workoutEffortBackfill: true))
   }
 
   @Test func mergingKeepsTheBackfillWhenEitherAsks() {
@@ -567,9 +569,9 @@ import Testing
     #expect(!quiet.merged(with: quiet).workoutEffortBackfill)
   }
 
-  @Test func noTriggerAsksForTheBackfillYet() {
+  @Test func onlyAppOpenAsksForTheBackfill() {
     for trigger in Trigger.allCases {
-      #expect(!RunOptions.forTrigger(trigger).workoutEffortBackfill)
+      #expect(RunOptions.forTrigger(trigger).workoutEffortBackfill == (trigger == .appOpen))
     }
   }
 

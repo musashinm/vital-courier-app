@@ -986,3 +986,96 @@ import Testing
         == "uuid,start,end,value,unit,source,device,metadata\n")
   }
 }
+
+// MARK: Effort rewrite after the upgrade
+
+extension ExportRunnerWriteTests {
+  func makeEffortRewriteRunner(store: LocalStore, health: FakeHealthSource, destination: FakeDestination)
+    -> ExportRunner
+  {
+    let formats: Set<ExportFormat> = [.json, .markdown, .csv]
+    return ExportRunner(
+      store: store, health: health, destination: { destination }, now: { date("2026-12-13T15:00:00Z") },
+      timeZone: { saoPaulo }, enabledTypes: { [.workouts] }, exportFormats: { formats },
+      coveredExportFormats: { formats }, workoutEffortBackfillAllowed: { true })
+  }
+
+  @Test func anExportedUnratedMonthIsRewrittenWithFifteenColumns() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let destination = FakeDestination()
+    let sample = makeSample(
+      type: .workouts, start: "2026-10-10T12:00:00Z", value: .category("running"),
+      workout: WorkoutTotals(duration: 1800))
+    try store.applyChanges(HealthChanges(added: [sample]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.clearDirty(type: .workouts, day: day("2026-10-10"))
+    #expect(try store.dirtyEntries().isEmpty)
+    await health.setSamples([sample], for: .workouts)
+    await health.setEarliest(sample.start)
+
+    _ = await run(makeEffortRewriteRunner(store: store, health: health, destination: destination), .appOpen)
+
+    let csv = try #require(destination.text(at: "Vital Courier/csv/workouts/2026-10.csv"))
+    #expect(csv.hasPrefix(CSVWriter.workoutHeader + "\n"))
+    #expect(csv.hasPrefix("uuid,start,end,value,unit,source,device,metadata,duration,"))
+    #expect(csv.split(separator: "\n")[0].hasSuffix(",effortScore,estimatedEffortScore"))
+    #expect(csv.split(separator: "\n")[1].hasSuffix(",,"))
+    let json = try #require(destination.text(at: "Vital Courier/json/workouts/2026-10.json"))
+    let object = try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+    let samples = try #require(object["samples"] as? [[String: Any]])
+    let workout = try #require(samples.first?["workout"] as? [String: Any])
+    #expect(workout["effortScore"] is NSNull)
+    #expect(workout["estimatedEffortScore"] is NSNull)
+  }
+
+  @Test func anExistingNoteGainsTheEffort() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let destination = FakeDestination()
+    let uuid = UUID()
+    let unrated = makeSample(
+      type: .workouts, start: "2026-10-10T12:00:00Z", end: "2026-10-10T12:30:00Z", value: .category("running"),
+      uuid: uuid, workout: WorkoutTotals(duration: 1800))
+    try store.applyChanges(HealthChanges(added: [unrated]), for: .workouts, fallbackTimeZone: saoPaulo)
+    await health.setSamples([unrated], for: .workouts)
+    await health.setEarliest(unrated.start)
+    let runner = makeEffortRewriteRunner(store: store, health: health, destination: destination)
+
+    _ = await run(runner, .observerWake)
+    let notePath = "Vital Courier/daily/2026-10-10.md"
+    let before = try #require(destination.text(at: notePath))
+    #expect(before.hasSuffix("- 09:00 Running, 30 min\n"))
+
+    let rated = makeSample(
+      type: .workouts, start: "2026-10-10T12:00:00Z", end: "2026-10-10T12:30:00Z", value: .category("running"),
+      uuid: uuid, workout: WorkoutTotals(duration: 1800, effortScore: 7))
+    await health.setSamples([rated], for: .workouts)
+    _ = await run(runner, .appOpen)
+
+    let after = try #require(destination.text(at: notePath))
+    #expect(after.hasSuffix(", effort 7\n"))
+  }
+
+  @Test func aMonthWhoseLastWorkoutIsDeletedWritesAFifteenColumnHeader() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let destination = FakeDestination()
+    let sample = makeSample(
+      type: .workouts, start: "2026-10-10T12:00:00Z", value: .category("running"),
+      workout: WorkoutTotals(duration: 1800))
+    try store.applyChanges(HealthChanges(added: [sample]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.clearDirty(type: .workouts, day: day("2026-10-10"))
+    // The all-dates Verify reads the fake's sample list, so it must be empty or it would reinsert the workout.
+    await health.setSamples([], for: .workouts)
+    await health.setEarliest(nil)
+    await health.queue(HealthChanges(deletedUUIDs: [sample.uuid]), for: .workouts)
+
+    _ = await run(makeEffortRewriteRunner(store: store, health: health, destination: destination), .appOpen)
+
+    let text = try #require(destination.text(at: "Vital Courier/csv/workouts/2026-10.csv"))
+    #expect(
+      text == "uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,"
+        + "heartRateAverage,heartRateMaximum,effortScore,estimatedEffortScore\n")
+    #expect(text.dropLast().split(separator: ",").count == 15)
+  }
+}

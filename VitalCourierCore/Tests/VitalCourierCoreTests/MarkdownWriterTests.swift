@@ -759,6 +759,38 @@ import Testing
       ))
   }
 
+  func effortNote(rating: Double? = nil, estimate: Double? = nil) -> String {
+    let entry = WorkoutNoteEntry(
+      start: date("2026-12-10T07:12:40-03:00"), timeZone: saoPaulo, activity: "yoga",
+      totals: WorkoutTotals(duration: 600, effortScore: rating, estimatedEffortScore: estimate))
+    return text(workoutSummary([entry]))
+  }
+
+  @Test func theLineEndsWithTheRating() {
+    #expect(effortNote(rating: 7).hasSuffix("- 07:12 Yoga, 10 min, effort 7\n"))
+  }
+
+  @Test func anEstimateAloneIsMarked() {
+    #expect(effortNote(estimate: 6.4).hasSuffix("- 07:12 Yoga, 10 min, effort 6 (estimated)\n"))
+  }
+
+  @Test func theRatingWinsOverTheEstimate() {
+    #expect(effortNote(rating: 7, estimate: 6.4).hasSuffix("- 07:12 Yoga, 10 min, effort 7\n"))
+  }
+
+  @Test func noEffortAddsNothing() {
+    #expect(effortNote().hasSuffix("- 07:12 Yoga, 10 min\n"))
+  }
+
+  @Test func effortRoundsToAWholeNumber() {
+    #expect(effortNote(rating: 6.51).hasSuffix(", effort 7\n"))
+    #expect(effortNote(rating: 6.49).hasSuffix(", effort 6\n"))
+  }
+
+  @Test func aHalfRoundsToEven() {
+    #expect(effortNote(rating: 6.5).hasSuffix(", effort 6\n"))
+  }
+
   @Test func workoutKcalIsLeftOutWhenNoWorkoutHasEnergy() {
     let bare = WorkoutNoteEntry(
       start: date("2026-12-10T07:12:40-03:00"), timeZone: saoPaulo, activity: "yoga",

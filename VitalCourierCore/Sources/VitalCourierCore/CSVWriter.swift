@@ -6,8 +6,9 @@ public enum CSVWriterError: Error, Equatable {
 
 public enum CSVWriter {
   static let header = "uuid,start,end,value,unit,source,device,metadata"
-  /// The `workouts` folder appends five columns; a column added at the end is not a breaking change (SCHEMA.md §1).
-  static let workoutHeader = header + ",duration,activeEnergy,distance,heartRateAverage,heartRateMaximum"
+  /// The `workouts` folder appends seven columns; a column added at the end is not a breaking change (SCHEMA.md §1).
+  static let workoutHeader =
+    header + ",duration,activeEnergy,distance,heartRateAverage,heartRateMaximum,effortScore,estimatedEffortScore"
 
   static func header(for type: HealthType) -> String {
     type == .workouts ? workoutHeader : header
@@ -52,15 +53,17 @@ public enum CSVWriter {
   private static let estimatedRowBytes = 160
   private static let newline = UInt8(ascii: "\n")
 
-  /// Duration, active energy, distance, average and maximum heart rate. An empty cell is null.
+  /// Duration, active energy, distance, average and maximum heart rate, effort score and estimated effort score. An empty cell is null.
   private static func workoutCells(_ totals: WorkoutTotals?) -> [String] {
-    guard let totals else { return Array(repeating: "", count: 5) }
+    guard let totals else { return Array(repeating: "", count: 7) }
     return [
       totals.duration.description,
       totals.activeEnergy?.description ?? "",
       totals.distance?.description ?? "",
       totals.heartRateAverage?.description ?? "",
       totals.heartRateMaximum?.description ?? "",
+      totals.effortScore?.description ?? "",
+      totals.estimatedEffortScore?.description ?? "",
     ]
   }
 
