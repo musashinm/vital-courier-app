@@ -1314,6 +1314,29 @@ import Testing
       workout: WorkoutTotals(duration: 1800, activeEnergy: activeEnergy, distance: distance))
   }
 
+  @Test func aFailedWorkoutReadCommitsNothing() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let kept = workout(uuid: UUID(), start: "2026-09-27T10:00:00Z")
+    let incoming = workout(uuid: UUID(), start: "2026-09-28T10:00:00Z")
+    try store.applyChanges(
+      HealthChanges(added: [kept], newAnchor: Data([1])), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.clearDirty(type: .workouts, day: day("2026-09-27"))
+    #expect(try store.dirtyEntries().isEmpty)
+    await health.queue(
+      HealthChanges(added: [incoming], deletedUUIDs: [kept.uuid], newAnchor: Data([2])), for: .workouts)
+    await health.failChanges(for: .workouts)
+
+    let outcome = await makeWorkoutRunner(store: store, health: health).run(
+      trigger: .observerWake, options: .forTrigger(.observerWake)
+    ) {}
+
+    #expect(outcome.readOutcome == .failed)
+    #expect(try store.samples(type: .workouts, month: "2026-09").map(\.uuid) == [kept.uuid])
+    #expect(try store.anchor(for: .workouts) == Data([1]))
+    #expect(try store.dirtyEntries().isEmpty)
+  }
+
   @Test func verifyReplacesAWorkoutWhoseDistanceAloneChanged() async throws {
     let store = try LocalStore.inMemory()
     let health = FakeHealthSource()

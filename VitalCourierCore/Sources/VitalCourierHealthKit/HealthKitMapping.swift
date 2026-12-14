@@ -52,7 +52,10 @@ public enum HealthKitMapping {
   /// The types Vital Courier asks to read: the base types, plus the cycle types while Cycle tracking is on. Nothing else (design §2; HIG HealthKit page).
   public static func readTypes(for types: [HealthType]) -> Set<HKObjectType> {
     var readTypes = Set<HKObjectType>(types.map { sampleType(for: $0) })
-    if types.contains(.workouts) { readTypes.formUnion(workoutDistanceReadTypes) }
+    if types.contains(.workouts) {
+      readTypes.formUnion(workoutDistanceReadTypes)
+      readTypes.formUnion(workoutEffortReadTypes)
+    }
     return readTypes
   }
 

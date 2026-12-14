@@ -12,6 +12,7 @@ public struct AppSettings: Sendable {
     static let pendingSetupErrors = "pendingSetupErrors"
     static let cycleTrackingEnabled = "cycleTrackingEnabled"
     static let healthTypesAskedAbout = "healthTypesAskedAbout"
+    static let workoutEffortTypesAskedAbout = "workoutEffortTypesAskedAbout"
     static let hasTipped = "hasTipped"
     static let exportFormats = "exportFormats"
     static let exportFormatsCovered = "exportFormatsCovered"
@@ -74,15 +75,23 @@ public struct AppSettings: Sendable {
     }
   }
 
+  /// Set once Health has been asked about the two workout effort types (Workout Effort Scores Spec, Pre-sheet gate). Means asked, not allowed.
+  public var workoutEffortTypesAskedAbout: Bool {
+    get { string(forKey: Key.workoutEffortTypesAskedAbout) == "1" }
+    nonmutating set { setString(newValue ? "1" : nil, forKey: Key.workoutEffortTypesAskedAbout) }
+  }
+
   /// Adds `types` to the asked set. A type is never removed: Health doesn't forget it was asked either. The read, union and write hold one lock, so two recordings can't drop each other's types.
   public func recordHealthTypesAskedAbout(_ types: some Sequence<HealthType>) {
     Self.healthTypesAskedAboutLock.withLock { _ in
-      let asked = healthTypesAskedAbout.union(types)
+      let recorded = Array(types)
+      let asked = healthTypesAskedAbout.union(recorded)
       do {
         storage.set(try JSONEncoder().encode(asked.map(\.rawValue).sorted()), forKey: Key.healthTypesAskedAbout)
       } catch {
         pendingSetupErrors.append("health types asked about could not be encoded: \(error)")
       }
+      if recorded.contains(.workouts) { workoutEffortTypesAskedAbout = true }
     }
   }
 

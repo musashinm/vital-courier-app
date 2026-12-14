@@ -257,4 +257,226 @@ import VitalCourierCore
     #expect(totals.heartRateAverage == nil)
     #expect(totals.heartRateMaximum == nil)
   }
+
+  // MARK: Workout efforts
+
+  private static let effortType = HKQuantityTypeIdentifier.workoutEffortScore
+  private static let estimateType = HKQuantityTypeIdentifier.estimatedWorkoutEffortScore
+
+  private static func reading(
+    _ workout: UUID, _ identifier: HKQuantityTypeIdentifier, _ value: Double, end: String,
+    activityIsNil: Bool = true, sample: UUID = UUID()
+  ) -> WorkoutEffortReading {
+    WorkoutEffortReading(
+      workoutUUID: workout, activityIsNil: activityIsNil, identifier: identifier, value: value,
+      endDate: try! Date(end, strategy: .iso8601), sampleUUID: sample)
+  }
+
+  private static func workoutSample(_ uuid: UUID = UUID()) -> HealthSample {
+    let start = try! Date("2026-09-27T10:00:00Z", strategy: .iso8601)
+    return HealthSample(
+      uuid: uuid, type: .workouts, start: start, end: start, value: .category("running"), source: "Watch",
+      device: nil, metadata: [:], timeZoneIdentifier: nil, workout: WorkoutTotals(duration: 1800))
+  }
+
+  @Test func aRatingAndAnEstimateBothFillIn() {
+    let workout = UUID()
+    let efforts = HealthKitSource.workoutEfforts(from: [
+      Self.reading(workout, Self.effortType, 7, end: "2026-09-27T10:30:00Z"),
+      Self.reading(workout, Self.estimateType, 5, end: "2026-09-27T10:30:00Z"),
+    ])
+    #expect(efforts[workout] == WorkoutEfforts(effortScore: 7, estimatedEffortScore: 5))
+  }
+
+  @Test func onlyAnEstimateFillsOnlyTheEstimate() {
+    let workout = UUID()
+    let efforts = HealthKitSource.workoutEfforts(from: [
+      Self.reading(workout, Self.estimateType, 5, end: "2026-09-27T10:30:00Z")
+    ])
+    #expect(efforts[workout] == WorkoutEfforts(effortScore: nil, estimatedEffortScore: 5))
+  }
+
+  @Test func anActivityLevelReadingIsIgnored() {
+    let workout = UUID()
+    let efforts = HealthKitSource.workoutEfforts(from: [
+      Self.reading(workout, Self.effortType, 7, end: "2026-09-27T10:30:00Z", activityIsNil: false)
+    ])
+    #expect(efforts[workout] == nil || efforts[workout] == WorkoutEfforts(effortScore: nil, estimatedEffortScore: nil))
+  }
+
+  @Test func readingsFromSeveralRelationshipEntriesForOneWorkoutAreAllConsidered() {
+    let workout = UUID()
+    let efforts = HealthKitSource.workoutEfforts(from: [
+      Self.reading(workout, Self.effortType, 4, end: "2026-09-27T10:30:00Z"),
+      Self.reading(workout, Self.effortType, 8, end: "2026-09-27T11:30:00Z"),
+    ])
+    #expect(efforts[workout]?.effortScore == 8)
+  }
+
+  @Test func twoRatingsPickTheLatestEndThenTheLargerUUID() {
+    let workout = UUID()
+    let different = [
+      Self.reading(workout, Self.effortType, 4, end: "2026-09-27T10:30:00Z"),
+      Self.reading(workout, Self.effortType, 9, end: "2026-09-27T10:45:00Z"),
+    ]
+    #expect(HealthKitSource.workoutEfforts(from: different)[workout]?.effortScore == 9)
+    #expect(HealthKitSource.workoutEfforts(from: different.reversed())[workout]?.effortScore == 9)
+
+    let smaller = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    let larger = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+    let equal = [
+      Self.reading(workout, Self.effortType, 3, end: "2026-09-27T10:30:00Z", sample: smaller),
+      Self.reading(workout, Self.effortType, 6, end: "2026-09-27T10:30:00Z", sample: larger),
+    ]
+    #expect(HealthKitSource.workoutEfforts(from: equal)[workout]?.effortScore == 6)
+    #expect(HealthKitSource.workoutEfforts(from: equal.reversed())[workout]?.effortScore == 6)
+  }
+
+  @Test func twoEstimatesPickTheSameWay() {
+    let workout = UUID()
+    let smaller = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    let larger = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+    let readings = [
+      Self.reading(workout, Self.estimateType, 2, end: "2026-09-27T10:30:00Z", sample: smaller),
+      Self.reading(workout, Self.estimateType, 5, end: "2026-09-27T10:30:00Z", sample: larger),
+      Self.reading(workout, Self.estimateType, 1, end: "2026-09-27T10:00:00Z"),
+    ]
+    #expect(HealthKitSource.workoutEfforts(from: readings)[workout]?.estimatedEffortScore == 5)
+    #expect(HealthKitSource.workoutEfforts(from: readings.reversed())[workout]?.estimatedEffortScore == 5)
+  }
+
+  @Test func anUnknownIdentifierIsIgnored() {
+    let workout = UUID()
+    let efforts = HealthKitSource.workoutEfforts(from: [
+      Self.reading(workout, .heartRate, 120, end: "2026-09-27T10:30:00Z")
+    ])
+    #expect(efforts[workout] == nil || efforts[workout] == WorkoutEfforts(effortScore: nil, estimatedEffortScore: nil))
+  }
+
+  @Test func noReadingsGiveNoEntry() {
+    #expect(HealthKitSource.workoutEfforts(from: []).isEmpty)
+  }
+
+  @Test func aCompatibleQuantityGivesItsValue() {
+    let quantity = HKQuantity(unit: .appleEffortScore(), doubleValue: 7)
+    #expect(HealthKitSource.effortValue(identifier: Self.effortType, quantity: quantity) == 7)
+    #expect(HealthKitSource.effortValue(identifier: Self.estimateType, quantity: quantity) == 7)
+  }
+
+  @Test func anIncompatibleQuantityForAnAllowedIdentifierIsDropped() {
+    let quantity = HKQuantity(unit: .count(), doubleValue: 5)
+    #expect(HealthKitSource.effortValue(identifier: Self.effortType, quantity: quantity) == nil)
+  }
+
+  @Test func aQuantityForAnIdentifierOutsideTheTwoIsDropped() {
+    let quantity = HKQuantity(unit: .appleEffortScore(), doubleValue: 7)
+    #expect(HealthKitSource.effortValue(identifier: .heartRate, quantity: quantity) == nil)
+  }
+
+  @Test func aCompatibleEffortSampleBecomesAReading() {
+    let workout = UUID()
+    let end = try! Date("2026-09-27T10:30:00Z", strategy: .iso8601)
+    let sample = HKQuantitySample(
+      type: HKQuantityType(Self.effortType), quantity: HKQuantity(unit: .appleEffortScore(), doubleValue: 7),
+      start: end.addingTimeInterval(-1800), end: end)
+
+    let readings = HealthKitSource.effortReadings(workoutUUID: workout, activityIsNil: true, samples: [sample])
+
+    #expect(
+      readings == [
+        WorkoutEffortReading(
+          workoutUUID: workout, activityIsNil: true, identifier: Self.effortType, value: 7, endDate: end,
+          sampleUUID: sample.uuid)
+      ])
+    let activityLevel = HealthKitSource.effortReadings(workoutUUID: workout, activityIsNil: false, samples: [sample])
+    #expect(activityLevel.first?.activityIsNil == false)
+  }
+
+  @Test func aSampleThatIsNotAQuantitySampleIsDropped() {
+    let now = Date()
+    let category = HKCategorySample(
+      type: HKCategoryType(.mindfulSession), value: HKCategoryValue.notApplicable.rawValue, start: now, end: now)
+    #expect(HealthKitSource.effortReadings(workoutUUID: UUID(), activityIsNil: true, samples: [category]).isEmpty)
+  }
+
+  @Test func aQuantitySampleOfAnotherTypeIsDropped() {
+    let now = Date()
+    let perMinute = HKUnit.count().unitDivided(by: .minute())
+    let heartRate = HKQuantitySample(
+      type: HKQuantityType(.heartRate), quantity: HKQuantity(unit: perMinute, doubleValue: 120), start: now, end: now)
+    #expect(HealthKitSource.effortReadings(workoutUUID: UUID(), activityIsNil: true, samples: [heartRate]).isEmpty)
+  }
+
+  @Test func aNilSamplesArrayGivesNothing() {
+    #expect(HealthKitSource.effortReadings(workoutUUID: UUID(), activityIsNil: true, samples: nil).isEmpty)
+  }
+
+  private final class LookupRecorder: @unchecked Sendable {
+    var ran = false
+  }
+
+  private struct LookupFailure: Error, Equatable {}
+
+  @Test func eachWorkoutInABatchGetsItsOwnEfforts() async throws {
+    let first = Self.workoutSample()
+    let second = Self.workoutSample()
+    let third = Self.workoutSample()
+    let readings = [
+      Self.reading(first.uuid, Self.effortType, 7, end: "2026-09-27T10:30:00Z"),
+      Self.reading(second.uuid, Self.estimateType, 4, end: "2026-09-27T10:30:00Z"),
+    ]
+
+    let result = try await HealthKitSource.attachingEfforts(to: [first, second, third], gateOpen: true) { readings }
+
+    #expect(result[0].workout?.effortScore == 7)
+    #expect(result[0].workout?.estimatedEffortScore == nil)
+    #expect(result[1].workout?.effortScore == nil)
+    #expect(result[1].workout?.estimatedEffortScore == 4)
+    #expect(result[2].workout?.effortScore == nil)
+    #expect(result[2].workout?.estimatedEffortScore == nil)
+    #expect(result.allSatisfy { $0.workout?.effortsRead == true })
+  }
+
+  @Test func anEmptyBatchRunsNoLookup() async throws {
+    let recorder = LookupRecorder()
+    let result = try await HealthKitSource.attachingEfforts(to: [], gateOpen: true) {
+      recorder.ran = true
+      return []
+    }
+    #expect(result.isEmpty)
+    #expect(!recorder.ran)
+  }
+
+  @Test func aClosedGateMarksWorkoutsUnreadAndRunsNoLookup() async throws {
+    let recorder = LookupRecorder()
+    let samples = [Self.workoutSample(), Self.workoutSample()]
+    let result = try await HealthKitSource.attachingEfforts(to: samples, gateOpen: false) {
+      recorder.ran = true
+      return []
+    }
+    #expect(result.allSatisfy { $0.workout?.effortsRead == false })
+    #expect(!recorder.ran)
+  }
+
+  @Test func aLookupErrorPropagatesUnchanged() async {
+    await #expect(throws: LookupFailure()) {
+      _ = try await HealthKitSource.attachingEfforts(to: [Self.workoutSample()], gateOpen: true) {
+        throw LookupFailure()
+      }
+    }
+  }
+
+  @Test func nonWorkoutSamplesPassThroughUntouched() async throws {
+    let start = try Date("2026-09-27T10:00:00Z", strategy: .iso8601)
+    let steps = HealthSample(
+      uuid: UUID(), type: .steps, start: start, end: start, value: .quantity(10), source: "iPhone", device: nil,
+      metadata: [:], timeZoneIdentifier: nil)
+    let recorder = LookupRecorder()
+    let result = try await HealthKitSource.attachingEfforts(to: [steps], gateOpen: true) {
+      recorder.ran = true
+      return []
+    }
+    #expect(result == [steps])
+    #expect(!recorder.ran)
+  }
 }

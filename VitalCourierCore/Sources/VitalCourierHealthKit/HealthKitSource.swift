@@ -9,13 +9,17 @@ public final class HealthKitSource: HealthSource {
 
   public let healthStore: HKHealthStore
   private let protectedDataAvailable: @Sendable () async -> Bool
+  private let workoutEffortsReadable: @Sendable () -> Bool
 
-  /// `protectedDataAvailable` is `UIApplication.isProtectedDataAvailable` in the app; injected because that is UIKit and main-actor.
+  /// `protectedDataAvailable` is `UIApplication.isProtectedDataAvailable` in the app; injected because that is UIKit and main-actor. `workoutEffortsReadable` is true once Health has been asked about the effort types (Workout Effort Scores Spec, Pre-sheet gate).
   public init(
-    healthStore: HKHealthStore = HKHealthStore(), protectedDataAvailable: @escaping @Sendable () async -> Bool
+    healthStore: HKHealthStore = HKHealthStore(),
+    protectedDataAvailable: @escaping @Sendable () async -> Bool,
+    workoutEffortsReadable: @escaping @Sendable () -> Bool = { false }
   ) {
     self.healthStore = healthStore
     self.protectedDataAvailable = protectedDataAvailable
+    self.workoutEffortsReadable = workoutEffortsReadable
   }
 
   public func requestReadAuthorization() async throws {
@@ -48,8 +52,16 @@ public final class HealthKitSource: HealthSource {
     } catch {
       throw Self.mapped(error)
     }
+    let mapped = try result.addedSamples.map { try Self.healthSample(from: $0, type: type) }
+    let workoutIDs = Set(mapped.map(\.uuid))
+    let added =
+      type == .workouts
+      ? try await Self.attachingEfforts(to: mapped, gateOpen: workoutEffortsReadable()) {
+        try await effortReadings(forWorkoutsMatching: HKQuery.predicateForObjects(with: workoutIDs))
+      }
+      : mapped
     return HealthChanges(
-      added: try result.addedSamples.map { try Self.healthSample(from: $0, type: type) },
+      added: added,
       deletedUUIDs: result.deletedObjects.map(\.uuid),
       newAnchor: try HealthKitMapping.anchorData(result.newAnchor),
       hasMore: Self.hasMore(addedCount: result.addedSamples.count, deletedCount: result.deletedObjects.count)
@@ -68,7 +80,11 @@ public final class HealthKitSource: HealthSource {
     } catch {
       throw Self.mapped(error)
     }
-    return try samples.map { try Self.healthSample(from: $0, type: type) }
+    let mapped = try samples.map { try Self.healthSample(from: $0, type: type) }
+    guard type == .workouts else { return mapped }
+    return try await Self.attachingEfforts(to: mapped, gateOpen: workoutEffortsReadable()) {
+      try await effortReadings(forWorkoutsMatching: window)
+    }
   }
 
   public func earliestSampleDate(types: [HealthType]) async throws -> Date? {
