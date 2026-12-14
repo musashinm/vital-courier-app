@@ -420,7 +420,16 @@ import Testing
           """)
     }
 
+    let sampleRowsBefore = try dbQueue.read { db in
+      try Row.fetchAll(db, sql: "SELECT * FROM sample ORDER BY uuid")
+    }
+
     try LocalStore.migrator.migrate(dbQueue)
+
+    let sampleRowsAfter = try dbQueue.read { db in
+      try Row.fetchAll(db, sql: "SELECT * FROM sample ORDER BY uuid")
+    }
+    #expect(sampleRowsAfter == sampleRowsBefore)
 
     let survived = try dbQueue.read { db in
       (

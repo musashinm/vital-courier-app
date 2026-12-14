@@ -28,6 +28,14 @@ struct WorkoutTotalsTests {
     let unread = try encodedObject(WorkoutTotals(duration: 60, effortsRead: false))
     #expect(unread["effortsRead"] == nil)
     #expect(object["effortsRead"] == nil)
+
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    let text = try #require(String(bytes: encoder.encode(WorkoutTotals(duration: 60)), encoding: .utf8))
+    #expect(
+      text
+        == #"{"activeEnergy":null,"distance":null,"duration":60,"effortScore":null,"estimatedEffortScore":null,"heartRateAverage":null,"heartRateMaximum":null}"#
+    )
   }
 
   @Test func isChangedComparesEffortsOnlyWhenRead() {
