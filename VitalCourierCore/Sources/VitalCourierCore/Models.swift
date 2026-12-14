@@ -190,26 +190,49 @@ public struct WorkoutTotals: Sendable, Equatable, Encodable {
   public var distance: Double?
   public var heartRateAverage: Double?
   public var heartRateMaximum: Double?
+  /// The user's own effort rating, nil when there is none.
+  public var effortScore: Double?
+  /// Apple's estimate of the effort, nil when there is none.
+  public var estimatedEffortScore: Double?
+  /// False when HealthKit wasn't asked for the efforts, so the two effort fields mean nothing. Never stored or encoded (Workout Effort Scores Spec, Pre-sheet gate).
+  public var effortsRead: Bool
 
   public init(
     duration: Double,
     activeEnergy: Double? = nil,
     distance: Double? = nil,
     heartRateAverage: Double? = nil,
-    heartRateMaximum: Double? = nil
+    heartRateMaximum: Double? = nil,
+    effortScore: Double? = nil,
+    estimatedEffortScore: Double? = nil,
+    effortsRead: Bool = true
   ) {
     self.duration = duration
     self.activeEnergy = activeEnergy
     self.distance = distance
     self.heartRateAverage = heartRateAverage
     self.heartRateMaximum = heartRateMaximum
+    self.effortScore = effortScore
+    self.estimatedEffortScore = estimatedEffortScore
+    self.effortsRead = effortsRead
   }
 
   private enum CodingKeys: String, CodingKey {
-    case duration, activeEnergy, distance, heartRateAverage, heartRateMaximum
+    case duration, activeEnergy, distance, heartRateAverage, heartRateMaximum, effortScore, estimatedEffortScore
   }
 
-  /// Writes all five keys, `null` for a missing total.
+  /// Whether a fresh HealthKit read of this workout differs from these stored totals. The efforts count only when the fresh read looked them up (Workout Effort Scores Spec, Pre-sheet gate).
+  public func isChanged(by fresh: WorkoutTotals?) -> Bool {
+    guard var comparable = fresh else { return true }
+    if !comparable.effortsRead {
+      comparable.effortScore = effortScore
+      comparable.estimatedEffortScore = estimatedEffortScore
+    }
+    comparable.effortsRead = effortsRead
+    return comparable != self
+  }
+
+  /// Writes all seven keys, `null` for a missing total.
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(duration, forKey: .duration)
@@ -217,6 +240,8 @@ public struct WorkoutTotals: Sendable, Equatable, Encodable {
     try container.encode(distance, forKey: .distance)
     try container.encode(heartRateAverage, forKey: .heartRateAverage)
     try container.encode(heartRateMaximum, forKey: .heartRateMaximum)
+    try container.encode(effortScore, forKey: .effortScore)
+    try container.encode(estimatedEffortScore, forKey: .estimatedEffortScore)
   }
 }
 

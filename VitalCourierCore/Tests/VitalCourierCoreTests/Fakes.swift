@@ -27,6 +27,8 @@ actor FakeHealthSource: HealthSource {
   var earliestRequestedTypes: [[HealthType]] = []
   var requestedSampleIntervals: [HealthType: [DateInterval]] = [:]
   var cancelOnSamplesCall: (type: HealthType, number: Int)?
+  var failingSamplesCall: (type: HealthType, number: Int)?
+  var failsEarliest = false
   var refuseStatistics = false
   var statisticCallCount = 0
   var cancelOnStatisticCallNumber: Int?
@@ -39,6 +41,9 @@ actor FakeHealthSource: HealthSource {
   func cancelCurrentTaskOnNextChanges() { cancelOnNextChanges = true }
   /// Cancels the calling task during the given 1-based `samples` call for `type`, the way `cancelCurrentTaskOnNextChanges` does for `changes`.
   func cancelCurrentTaskOnSamplesCall(number: Int, for type: HealthType) { cancelOnSamplesCall = (type, number) }
+  /// Makes the given 1-based `samples` call for `type` throw, after it is logged.
+  func failSamplesCall(number: Int, for type: HealthType) { failingSamplesCall = (type, number) }
+  func setFailsEarliest(_ value: Bool) { failsEarliest = value }
   func setRefuseStatistics(_ value: Bool) { refuseStatistics = value }
   /// Cancels the calling task during the given 1-based `dailyStatistic` call, after it is logged.
   func cancelCurrentTaskOnStatisticCall(number: Int) { cancelOnStatisticCallNumber = number }
@@ -71,17 +76,21 @@ actor FakeHealthSource: HealthSource {
     return next
   }
 
-  func samples(for type: HealthType, in interval: DateInterval) -> [HealthSample] {
+  func samples(for type: HealthType, in interval: DateInterval) throws -> [HealthSample] {
     log.append("samples \(type.rawValue)")
     requestedSampleIntervals[type, default: []].append(interval)
     if let target = cancelOnSamplesCall, target.type == type, requestedSampleIntervals[type]?.count == target.number {
       withUnsafeCurrentTask { $0?.cancel() }
     }
+    if let target = failingSamplesCall, target.type == type, requestedSampleIntervals[type]?.count == target.number {
+      throw FakeWriteError()
+    }
     return (storedSamples[type] ?? []).filter { interval.start <= $0.start && $0.start < interval.end }
   }
 
-  func earliestSampleDate(types: [HealthType]) -> Date? {
+  func earliestSampleDate(types: [HealthType]) throws -> Date? {
     earliestRequestedTypes.append(types)
+    if failsEarliest { throw FakeWriteError() }
     return earliest
   }
 

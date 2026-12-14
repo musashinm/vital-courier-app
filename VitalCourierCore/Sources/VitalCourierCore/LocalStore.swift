@@ -254,6 +254,14 @@ public final class LocalStore: Sendable {
           );
           """)
     }
+    // Workout Effort Scores Spec, Storage: the user's effort rating and Apple's estimate for each workout, null when HealthKit has none. SQL inlined on purpose: later code must never change what this migration does.
+    migrator.registerMigration("v6-workoutEffort") { db in
+      try db.execute(
+        sql: """
+          ALTER TABLE workout ADD COLUMN effortScore REAL;
+          ALTER TABLE workout ADD COLUMN estimatedEffortScore REAL;
+          """)
+    }
     return migrator
   }
 
@@ -310,20 +318,31 @@ public final class LocalStore: Sendable {
             zone.identifier, sampleDay.description, sampleDay.monthKey,
           ])
         if sample.type == .workouts, let totals = sample.workout {
+          // A read that skipped the efforts leaves the stored scores alone (Workout Effort Scores Spec, Pre-sheet gate: "Skipped is not empty").
+          let effortUpdate =
+            totals.effortsRead
+            ? """
+            ,
+                effortScore = excluded.effortScore,
+                estimatedEffortScore = excluded.estimatedEffortScore
+            """
+            : ""
           try db.execute(
             sql: """
-              INSERT INTO workout (uuid, durationSeconds, activeEnergyJoules, distanceMetres, heartRateAverage, heartRateMaximum)
-              VALUES (?, ?, ?, ?, ?, ?)
+              INSERT INTO workout (
+                  uuid, durationSeconds, activeEnergyJoules, distanceMetres, heartRateAverage, heartRateMaximum,
+                  effortScore, estimatedEffortScore)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
               ON CONFLICT(uuid) DO UPDATE SET
                   durationSeconds = excluded.durationSeconds,
                   activeEnergyJoules = excluded.activeEnergyJoules,
                   distanceMetres = excluded.distanceMetres,
                   heartRateAverage = excluded.heartRateAverage,
-                  heartRateMaximum = excluded.heartRateMaximum
+                  heartRateMaximum = excluded.heartRateMaximum\(effortUpdate)
               """,
             arguments: [
               sample.uuid.uuidString, totals.duration, totals.activeEnergy, totals.distance,
-              totals.heartRateAverage, totals.heartRateMaximum,
+              totals.heartRateAverage, totals.heartRateMaximum, totals.effortScore, totals.estimatedEffortScore,
             ])
         }
         try Self.markTouched(db, uuid: sample.uuid, fallbackTimeZone: fallbackTimeZone)
@@ -497,7 +516,7 @@ public final class LocalStore: Sendable {
 
   private static let sampleWithTotalsSelect = """
     SELECT sample.*, workout.durationSeconds, workout.activeEnergyJoules, workout.distanceMetres,
-        workout.heartRateAverage, workout.heartRateMaximum
+        workout.heartRateAverage, workout.heartRateMaximum, workout.effortScore, workout.estimatedEffortScore
     FROM sample LEFT JOIN workout USING (uuid)
     """
 
@@ -586,7 +605,8 @@ public final class LocalStore: Sendable {
         if type == .workouts {
           workout = WorkoutTotals(
             duration: duration, activeEnergy: row["activeEnergyJoules"], distance: row["distanceMetres"],
-            heartRateAverage: row["heartRateAverage"], heartRateMaximum: row["heartRateMaximum"])
+            heartRateAverage: row["heartRateAverage"], heartRateMaximum: row["heartRateMaximum"],
+            effortScore: row["effortScore"], estimatedEffortScore: row["estimatedEffortScore"])
         }
       } else if type == .workouts {
         throw LocalStoreError.corruptRow("sample \(uuidText) has no workout totals")

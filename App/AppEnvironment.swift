@@ -43,7 +43,9 @@ final class AppEnvironment: Sendable {
   convenience init() {
     let settings = AppSettings(storage: StandardUserDefaultsStorage())
     let folderAccess = FolderAccess(settings: settings)
-    let health = HealthKitSource { await MainActor.run { UIApplication.shared.isProtectedDataAvailable } }
+    let health = HealthKitSource(
+      protectedDataAvailable: { await MainActor.run { UIApplication.shared.isProtectedDataAvailable } },
+      workoutEffortsReadable: { settings.workoutEffortTypesAskedAbout })
     self.init(
       settings: settings, folderAccess: folderAccess, health: health,
       storeState: Self.openStore(health: health, folderAccess: folderAccess, settings: settings))
@@ -77,7 +79,8 @@ final class AppEnvironment: Sendable {
         },
         exportFormats: { settings.exportFormats },
         coveredExportFormats: { settings.exportFormatsCovered },
-        setCoveredExportFormats: { settings.exportFormatsCovered = $0 }
+        setCoveredExportFormats: { settings.exportFormatsCovered = $0 },
+        workoutEffortBackfillAllowed: { settings.workoutEffortTypesAskedAbout }
       )
       return .ready(store: store, coordinator: TriggerCoordinator(runner: runner))
     } catch {

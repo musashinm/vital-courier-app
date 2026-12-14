@@ -135,12 +135,31 @@ import Testing
 
     #expect(file["unit"] as? String == "category")
     #expect(entry["value"] as? String == "running")
-    #expect(Set(workout.keys) == ["activeEnergy", "distance", "duration", "heartRateAverage", "heartRateMaximum"])
+    #expect(
+      Set(workout.keys) == [
+        "activeEnergy", "distance", "duration", "effortScore", "estimatedEffortScore", "heartRateAverage",
+        "heartRateMaximum",
+      ])
     #expect(workout["duration"] as? Double == 1800)
     #expect(workout["activeEnergy"] as? Double == 900_000)
     #expect(workout["distance"] is NSNull)
     #expect(workout["heartRateAverage"] is NSNull)
     #expect(workout["heartRateMaximum"] is NSNull)
+    #expect(workout["effortScore"] is NSNull)
+    #expect(workout["estimatedEffortScore"] is NSNull)
+  }
+
+  @Test func aWorkoutSampleWritesItsEfforts() throws {
+    let totals = WorkoutTotals(duration: 1800, effortScore: 7, estimatedEffortScore: 6.4)
+    let file = try decode(
+      JSONWriter.monthFile(
+        type: .workouts, monthKey: "2026-12", samples: [workoutSample(totals: totals)], timeZone: saoPaulo,
+        generatedAt: date("2026-12-12T15:00:00Z")))
+    let entry = try #require((file["samples"] as? [[String: Any]])?.first)
+    let workout = try #require(entry["workout"] as? [String: Any])
+
+    #expect(workout["effortScore"] as? Double == 7)
+    #expect(workout["estimatedEffortScore"] as? Double == 6.4)
   }
 
   @Test func aWorkoutSampleWritesItsDistanceAndHeartRateValues() throws {

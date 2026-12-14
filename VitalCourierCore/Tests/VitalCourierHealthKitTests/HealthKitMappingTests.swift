@@ -15,7 +15,7 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.sampleType(for: .restingHeartRate) == HKQuantityType(.restingHeartRate))
     #expect(HealthKitMapping.sampleType(for: .sleep) == HKCategoryType(.sleepAnalysis))
     #expect(HealthKitMapping.sampleType(for: .weight) == HKQuantityType(.bodyMass))
-    #expect(HealthKitMapping.readTypes.count == 37)
+    #expect(HealthKitMapping.readTypes.count == 39)
     #expect(HealthKitMapping.readTypes.contains(HKObjectType.workoutType()))
     #expect(HealthKitMapping.workoutDistanceReadTypes.count == 6)
     #expect(HealthKitMapping.workoutDistanceReadTypes.isSubset(of: HealthKitMapping.readTypes))
@@ -114,8 +114,8 @@ private func date(_ iso: String) -> Date {
   @Test func cycleTypesMapToTheirHealthKitTypes() {
     #expect(HealthKitMapping.sampleType(for: .menstrualFlow) == HKCategoryType(.menstrualFlow))
     #expect(HealthKitMapping.sampleType(for: .spotting) == HKCategoryType(.intermenstrualBleeding))
-    #expect(HealthKitMapping.readTypes.count == 37)
-    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 39)
+    #expect(HealthKitMapping.readTypes.count == 39)
+    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 41)
     #expect(HealthKitMapping.storedUnit(for: .menstrualFlow) == nil)
     #expect(HealthKitMapping.statisticUnit(for: .spotting) == nil)
   }
@@ -559,7 +559,7 @@ private func date(_ iso: String) -> Date {
 
   @Test func workoutsBringTheSixDistanceTypes() {
     let readTypes = HealthKitMapping.readTypes(for: [.workouts])
-    #expect(readTypes.count == 7)
+    #expect(readTypes.count == 9)
     #expect(readTypes.contains(HKObjectType.workoutType()))
     for identifier: HKQuantityTypeIdentifier in [
       .distanceRowing, .distancePaddleSports, .distanceSkatingSports, .distanceDownhillSnowSports,
@@ -575,5 +575,15 @@ private func date(_ iso: String) -> Date {
     ]
     #expect(HealthKitMapping.workoutDistanceIdentifiers.count == 9)
     #expect(Set(HealthKitMapping.workoutDistanceIdentifiers) == expectedTotalsIdentifiers)
+  }
+
+  @Test func workoutsBringTheTwoEffortTypes() {
+    let workoutTypes = HealthKitMapping.readTypes(for: [.workouts])
+    #expect(workoutTypes.contains(HKQuantityType(.workoutEffortScore)))
+    #expect(workoutTypes.contains(HKQuantityType(.estimatedWorkoutEffortScore)))
+    let stepTypes = HealthKitMapping.readTypes(for: [.steps])
+    #expect(!stepTypes.contains(HKQuantityType(.workoutEffortScore)))
+    #expect(!stepTypes.contains(HKQuantityType(.estimatedWorkoutEffortScore)))
+    #expect(HealthKitMapping.workoutEffortReadTypes.count == 2)
   }
 }

@@ -433,4 +433,29 @@ import Testing
 
     #expect(AppSettings(storage: storage).exportFormatsCovered == [.json])
   }
+
+  @Test func theEffortFlagStartsFalse() {
+    #expect(!AppSettings(storage: InMemoryStorage()).workoutEffortTypesAskedAbout)
+  }
+
+  @Test func recordingWorkoutsAsAskedSetsTheEffortFlag() {
+    let settings = AppSettings(storage: InMemoryStorage())
+    settings.recordHealthTypesAskedAbout([.workouts, .steps])
+    #expect(settings.workoutEffortTypesAskedAbout)
+  }
+
+  @Test func recordingOtherTypesLeavesTheEffortFlagAlone() {
+    let settings = AppSettings(storage: InMemoryStorage())
+    settings.recordHealthTypesAskedAbout([.menstrualFlow, .spotting])
+    #expect(!settings.workoutEffortTypesAskedAbout)
+  }
+
+  @Test func aPersisted060AskedSetDoesNotSetTheEffortFlag() throws {
+    let storage = InMemoryStorage()
+    let settings = AppSettings(storage: storage)
+    storage.set(
+      try JSONEncoder().encode(["steps", "sleep", "workouts"]), forKey: AppSettings.Key.healthTypesAskedAbout)
+    #expect(settings.healthTypesAskedAbout.contains(.workouts))
+    #expect(!settings.workoutEffortTypesAskedAbout)
+  }
 }

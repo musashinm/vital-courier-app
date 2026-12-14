@@ -16,6 +16,7 @@ public final class ExportRunner: Sendable {
   let exportFormats: @Sendable () -> Set<ExportFormat>
   let coveredExportFormats: @Sendable () -> Set<ExportFormat>
   let setCoveredExportFormats: @Sendable (Set<ExportFormat>) -> Void
+  let workoutEffortBackfillAllowed: @Sendable () -> Bool
 
   public init(
     store: LocalStore,
@@ -27,7 +28,8 @@ public final class ExportRunner: Sendable {
     readableTypes: (@Sendable () -> [HealthType])? = nil,
     exportFormats: @escaping @Sendable () -> Set<ExportFormat> = { ExportFormat.defaultSelection },
     coveredExportFormats: @escaping @Sendable () -> Set<ExportFormat> = { ExportFormat.defaultSelection },
-    setCoveredExportFormats: @escaping @Sendable (Set<ExportFormat>) -> Void = { _ in }
+    setCoveredExportFormats: @escaping @Sendable (Set<ExportFormat>) -> Void = { _ in },
+    workoutEffortBackfillAllowed: @escaping @Sendable () -> Bool = { false }
   ) {
     self.store = store
     self.health = health
@@ -39,6 +41,7 @@ public final class ExportRunner: Sendable {
     self.exportFormats = exportFormats
     self.coveredExportFormats = coveredExportFormats
     self.setCoveredExportFormats = setCoveredExportFormats
+    self.workoutEffortBackfillAllowed = workoutEffortBackfillAllowed
   }
 
   // swiftlint:disable function_body_length - the run's steps share one once-read context; splitting it is a separate refactor
@@ -75,6 +78,11 @@ public final class ExportRunner: Sendable {
     if healthWasReadable {
       await verifyStep(
         scope: options.verify, types: readable, zone: zone, changedTypes: &committedTypes, errors: &errors)
+      if readOutcome == .read && options.workoutEffortBackfill && readable.contains(.workouts)
+        && workoutEffortBackfillAllowed() && !Task.isCancelled
+      {
+        await workoutEffortBackfillStep(zone: zone, changedTypes: &committedTypes, errors: &errors)
+      }
     }
     // A run cancelled before committing anything never checked most types, so it can't claim "nothing new".
     let changedTypes = readStepRan && !(Task.isCancelled && committedTypes.isEmpty) ? Array(committedTypes) : nil
@@ -107,80 +115,6 @@ public final class ExportRunner: Sendable {
       errors: errors)
   }
   // swiftlint:enable function_body_length
-
-  /// Catches deletions HealthKit dropped before the app saw them, within the scope only.
-  func verifyStep(
-    scope: VerifyScope, types: [HealthType], zone: TimeZone, changedTypes: inout Set<HealthType>,
-    errors: inout [String]
-  ) async {
-    let end = now()
-    let start: Date
-    do {
-      switch scope {
-      case .none: return
-      case .last30Days: start = end.addingTimeInterval(-Self.verifyWindow)
-      case .allDates:
-        // Also reach back to the earliest local sample, so samples older than HealthKit's earliest (or all of them, when HealthKit is empty) are compared.
-        let earliest = [try await health.earliestSampleDate(types: types), try store.earliestSampleStart(types: types)]
-          .compactMap { $0 }.min()
-        guard let earliest else { return }
-        start = earliest
-      }
-    } catch {
-      errors.append("verify: \(error)")
-      return
-    }
-    let windows = Self.verifyWindows(from: start, to: end, splitByMonth: scope == .allDates, zone: zone)
-    for type in types {
-      for window in windows {
-        // Between windows, so a cancelled run stops without loading another month.
-        if Task.isCancelled { return }
-        do {
-          let remote = try await health.samples(for: type, in: window)
-          // A cancel during the fetch must not still commit this window's diff.
-          if Task.isCancelled { return }
-          let remoteUUIDs = Set(remote.map(\.uuid))
-          let localUUIDs = try store.sampleUUIDs(type: type, startingIn: window)
-          let missing = remote.filter { !localUUIDs.contains($0.uuid) }
-          let removed = localUUIDs.subtracting(remoteUUIDs)
-          // Totals can arrive after the workout, so a stored workout whose totals differ from the fresh read is updated too (Workouts Spec, Verify and changed totals).
-          var changed: [HealthSample] = []
-          if type == .workouts {
-            let stored = try store.workoutTotals(startingIn: window)
-            changed = remote.filter { sample in stored[sample.uuid].map { $0.totals != sample.workout } ?? false }
-          }
-          if missing.isEmpty && removed.isEmpty && changed.isEmpty { continue }
-          try store.applyChanges(
-            HealthChanges(added: missing + changed, deletedUUIDs: Array(removed)), for: type, fallbackTimeZone: zone)
-          changedTypes.insert(type)
-        } catch {
-          errors.append("verify \(type.rawValue): \(error)")
-        }
-      }
-    }
-  }
-
-  /// One window, or one per local calendar month for a years-long history, so no query loads it all at once. Windows are half-open on the start time and contiguous, so each sample is compared once. Boundaries come from the calendar, never from adding a month to `start`.
-  private static func verifyWindows(from start: Date, to end: Date, splitByMonth: Bool, zone: TimeZone)
-    -> [DateInterval]
-  {
-    guard splitByMonth else { return [DateInterval(start: start, end: end)] }
-    let calendar = DayKey.calendar(in: zone)
-    var windows: [DateInterval] = []
-    var windowStart = start
-    while windowStart < end {
-      guard let monthStart = calendar.dateInterval(of: .month, for: windowStart)?.start,
-        let nextMonthStart = calendar.date(byAdding: .month, value: 1, to: monthStart),
-        nextMonthStart < end
-      else {
-        windows.append(DateInterval(start: windowStart, end: end))
-        break
-      }
-      windows.append(DateInterval(start: windowStart, end: nextMonthStart))
-      windowStart = nextMonthStart
-    }
-    return windows
-  }
 
   /// Entries of a type that isn't enabled are left alone, and so are entries outside `month` when one is given. Stored values never lag behind samples Verify added or removed. Returns false when HealthKit refused a statistics query, so the caller stops querying.
   func dailyValuesStep(

@@ -168,11 +168,11 @@ A day with a kept workout also has a list after the closing `---`:
 
 ## Workouts
 
-- 07:12 Running, 45 min, 8.21 km, 512 kcal, avg 152 bpm, max 171 bpm
+- 07:12 Running, 45 min, 8.21 km, 512 kcal, avg 152 bpm, max 171 bpm, effort 7
 - 18:30 Strength training, 38 min, 219 kcal, avg 118 bpm
 ```
 
-One line per kept workout in start order: the start time (24-hour, in the workout's own zone), the activity name in English, whole minutes, kilometres with two decimals (whole metres for swimming), whole kilocalories, and whole bpm. Each figure is left out when Health has no value for it. An activity this version doesn't name shows as `Unknown activity (<n>)`. The list is for reading, not parsing: the frontmatter and the JSON stay the contract.
+One line per kept workout in start order: the start time (24-hour, in the workout's own zone), the activity name in English, whole minutes, kilometres with two decimals (whole metres for swimming), whole kilocalories, whole bpm, and last the effort: `effort N` is the rating you gave the workout, or `effort N (estimated)` when only Apple's estimate exists, rounded to a whole number. Each figure is left out when Health has no value for it. An activity this version doesn't name shows as `Unknown activity (<n>)`. The list is for reading, not parsing: the frontmatter and the JSON stay the contract.
 
 `vc_hr_recovery_bpm` is a drop in beats per minute, not a heart rate: how much the heart rate fell in the first minute after exercise. With more than one reading in a day, it is their average.
 
@@ -206,7 +206,7 @@ Each sample has:
 - `source`: the app or device name that wrote the sample.
 - `device`: always present, `null` when unknown.
 - `metadata`: an object of string to string. HealthKit values are saved as text.
-- `workout`: only on `workouts` samples. An object with five keys, always all present: `duration` in seconds, `activeEnergy` in joules, `distance` in metres, `heartRateAverage` and `heartRateMaximum` in `count/s`. A key is `null` when HealthKit has no value for it. `duration` is never `null`.
+- `workout`: only on `workouts` samples. An object with seven keys, always all present: `duration` in seconds, `activeEnergy` in joules, `distance` in metres, `heartRateAverage` and `heartRateMaximum` in `count/s`, `effortScore`, the user's effort rating, and `estimatedEffortScore`, Apple's estimate, both unitless (HealthKit's `appleEffortScore`; Fitness shows 1 to 10) and written as HealthKit gives them. When Health holds several ratings for a workout (a re-rating in Fitness keeps the old one), `effortScore` is the one HealthKit reports as most relevant; if HealthKit reports none as most relevant, it is the rating with the latest end date, and the larger sample UUID when the dates are equal. `estimatedEffortScore` comes from the default query only: among Apple's estimates, the one with the latest end date, and the larger sample UUID when the dates are equal. It is never taken from the most-relevant query. A key is `null` when HealthKit has no value for it. `duration` is never `null`.
 
 Samples are sorted by `start`, then `uuid`.
 
@@ -214,7 +214,8 @@ Samples are sorted by `start`, then `uuid`.
 
 The same samples as the JSON, in the same order, with the same timestamps.
 
-- The header is exactly `uuid,start,end,value,unit,source,device,metadata` in every folder except `workouts`. The `workouts` header appends five columns, `uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,heartRateAverage,heartRateMaximum`, in the same units as the JSON `workout` field. An empty cell is `null`, and numbers use `.` as the decimal.
+- The header is exactly `uuid,start,end,value,unit,source,device,metadata` in every folder except `workouts`. The `workouts` header appends seven columns, `uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,heartRateAverage,heartRateMaximum,effortScore,estimatedEffortScore`, in the same units as the JSON `workout` field. An empty cell is `null`, and numbers use `.` as the decimal.
+- Existing workout files with stored workouts are rewritten once after the 0.6.1 upgrade, so they gain the two effort columns. The backfill does not target months with no stored workouts, so a legacy empty workout CSV from 0.6.0 may keep its 13-column header until it is rewritten. Either header is compatible with section 1, since the file has no rows.
 - RFC 4180 quoting, LF line endings, UTF-8 without a byte order mark, and `.` as the decimal.
 - `device` is empty when unknown. `metadata` is a JSON string with sorted keys.
 - A `source` or `device` that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a spreadsheet doesn't run it as a formula.
@@ -257,7 +258,7 @@ The JSON and CSV keep HealthKit's SI units. The note converts some of them.
 - Resting heart rate, walking heart rate average, heart rate, heart rate recovery and respiratory rate: `count/s` in JSON and CSV, per minute in the note (multiply by 60).
 - Blood glucose: `g/L` in JSON and CSV, mg/dL in the note (multiply by 100).
 - Blood oxygen: a 0 to 1 fraction in JSON and CSV, percent in the note (0.97 in the JSON is 97 in the note).
-- Workouts: `duration` in seconds (`s`) in JSON and CSV, minutes in the note (truncated). `activeEnergy` in joules (`J`), kilocalories in the note (1 kcal = 4184 J, rounded). `distance` in metres (`m`), kilometres in the note with two decimals, or metres for swimming. `heartRateAverage` and `heartRateMaximum` in `count/s`, bpm in the note (multiply by 60).
+- Workouts: `duration` in seconds (`s`) in JSON and CSV, minutes in the note (truncated). `activeEnergy` in joules (`J`), kilocalories in the note (1 kcal = 4184 J, rounded). `distance` in metres (`m`), kilometres in the note with two decimals, or metres for swimming. `heartRateAverage` and `heartRateMaximum` in `count/s`, bpm in the note (multiply by 60). `effortScore` and `estimatedEffortScore` are unitless and need no conversion; the note rounds them to a whole number.
 
 ## 8. Export README and changelog
 
@@ -267,3 +268,4 @@ Changelog:
 
 - `1` (2026-11-07, app 0.3.12): first published version. It describes what the app has written since 0.3.11.
 - 2026-12-12, app 0.6.0: appending a column at the end of a CSV header is no longer breaking, and readers find CSV columns by header name. The `workouts` type is new, with a `workout` field in its JSON samples and five more CSV columns. The daily note gains `vc_workouts`, `vc_workout_minutes` and `vc_workout_kcal` and, after the frontmatter, a `## Workouts` list. The schema `Version` stays `1`.
+- 2026-12-14, app 0.6.1: each `workout` object gains `effortScore` and `estimatedEffortScore`, the `workouts` CSV gains the same two columns at the end, and the note's workout line can end with the effort. Existing workout files are rewritten once. The schema `Version` stays `1`.

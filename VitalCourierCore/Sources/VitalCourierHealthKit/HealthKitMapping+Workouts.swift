@@ -108,4 +108,14 @@ extension HealthKitMapping {
     HKQuantityType(.distanceDownhillSnowSports), HKQuantityType(.distanceCrossCountrySkiing),
     HKQuantityType(.distanceWheelchair),
   ]
+
+  /// The two effort types a workout's rating and Apple's estimate are stored as. They are tied to a workout through a relationship, not exported on their own; read with `HKWorkoutEffortRelationshipQuery`.
+  public static let workoutEffortIdentifiers: [HKQuantityTypeIdentifier] = [
+    .workoutEffortScore, .estimatedWorkoutEffortScore,
+  ]
+
+  /// The two effort types as read types, asked for only so a workout's efforts can be looked up. Tied to a workout through a relationship, not exported on their own; read with `HKWorkoutEffortRelationshipQuery`.
+  public static let workoutEffortReadTypes: Set<HKObjectType> = [
+    HKQuantityType(.workoutEffortScore), HKQuantityType(.estimatedWorkoutEffortScore),
+  ]
 }

@@ -150,7 +150,7 @@ import Testing
       ExportRunner.csvPath(type: .menstrualFlow, monthKey: "2026-09") == "Vital Courier/csv/menstrual-flow/2026-09.csv")
   }
 
-  @Test func workoutsUseTheThirteenColumnHeader() throws {
+  @Test func workoutsUseTheFifteenColumnHeader() throws {
     let workout = makeSample(
       type: .workouts, start: "2026-12-10T10:12:40Z", end: "2026-12-10T10:50:00Z", value: .category("running"),
       source: "Watch", device: nil,
@@ -160,13 +160,13 @@ import Testing
 
     #expect(
       row(output, 0)
-        == "uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,heartRateAverage,heartRateMaximum"
+        == "uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,heartRateAverage,heartRateMaximum,effortScore,estimatedEffortScore"
     )
     #expect(row(output, 0) == CSVWriter.workoutHeader)
     // A complete row: the populated distance cell sits between the energy and the heart rates.
     #expect(
       row(output, 1)
-        == "\(workout.uuid.uuidString),2026-12-10T07:12:40.000-03:00,2026-12-10T07:50:00.000-03:00,running,category,Watch,,{},2722.5,2142208.0,5230.5,2.5333,2.85"
+        == "\(workout.uuid.uuidString),2026-12-10T07:12:40.000-03:00,2026-12-10T07:50:00.000-03:00,running,category,Watch,,{},2722.5,2142208.0,5230.5,2.5333,2.85,,"
     )
   }
 
@@ -177,7 +177,32 @@ import Testing
         duration: 2722.5, activeEnergy: 2_142_208, heartRateAverage: 2.5333, heartRateMaximum: 2.85))
     let output = try lines([workout], type: .workouts)
 
-    #expect(row(output, 1).hasSuffix(",2722.5,2142208.0,,2.5333,2.85"))
+    #expect(row(output, 1).hasSuffix(",2722.5,2142208.0,,2.5333,2.85,,"))
+  }
+
+  @Test func effortCellsAreEmptyWhenNull() throws {
+    let workout = makeSample(
+      type: .workouts, start: "2026-12-10T10:12:40Z", value: .category("running"),
+      workout: WorkoutTotals(duration: 600))
+    let output = try lines([workout], type: .workouts)
+
+    #expect(row(output, 1).hasSuffix(",600.0,,,,,,"))
+  }
+
+  @Test func effortCellsCarryTheScores() throws {
+    let workout = makeSample(
+      type: .workouts, start: "2026-12-10T10:12:40Z", value: .category("running"),
+      workout: WorkoutTotals(duration: 600, effortScore: 7, estimatedEffortScore: 6.4))
+    let output = try lines([workout], type: .workouts)
+
+    #expect(row(output, 1).hasSuffix(",600.0,,,,,7.0,6.4"))
+  }
+
+  @Test func aWorkoutRowWithoutTotalsIsPaddedToFifteenColumns() throws {
+    let workout = makeSample(type: .workouts, start: "2026-12-10T10:12:40Z", value: .category("running"))
+    let output = try lines([workout], type: .workouts)
+
+    #expect(row(output, 1).split(separator: ",", omittingEmptySubsequences: false).count == 15)
   }
 
   @Test(arguments: HealthType.allCases.filter { $0 != .workouts })

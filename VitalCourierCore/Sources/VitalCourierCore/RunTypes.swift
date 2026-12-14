@@ -20,18 +20,22 @@ public struct RunOptions: Equatable, Sendable {
   public var read: Bool
   public var verify: VerifyScope
   public var markAllDirty: Bool
+  /// An app-open asks for the one-time effort backfill if it is still due. The run decides (Workout Effort Scores Spec, Backfill and file rewrite).
+  public var workoutEffortBackfill: Bool
 
-  public init(read: Bool, verify: VerifyScope, markAllDirty: Bool) {
+  public init(read: Bool, verify: VerifyScope, markAllDirty: Bool, workoutEffortBackfill: Bool = false) {
     self.read = read
     self.verify = verify
     self.markAllDirty = markAllDirty
+    self.workoutEffortBackfill = workoutEffortBackfill
   }
 
   /// Spec, Data flow, Triggers table. Reading always also needs HealthKit to be readable.
   public static func forTrigger(_ trigger: Trigger) -> RunOptions {
     switch trigger {
     case .observerWake: RunOptions(read: true, verify: .none, markAllDirty: false)
-    case .appOpen, .backgroundRefresh: RunOptions(read: true, verify: .last30Days, markAllDirty: false)
+    case .appOpen: RunOptions(read: true, verify: .last30Days, markAllDirty: false, workoutEffortBackfill: true)
+    case .backgroundRefresh: RunOptions(read: true, verify: .last30Days, markAllDirty: false)
     case .appIntent: RunOptions(read: false, verify: .none, markAllDirty: false)
     case .rebuildAll: RunOptions(read: true, verify: .allDates, markAllDirty: true)
     }
@@ -39,7 +43,8 @@ public struct RunOptions: Equatable, Sendable {
 
   public func merged(with other: RunOptions) -> RunOptions {
     RunOptions(
-      read: read || other.read, verify: max(verify, other.verify), markAllDirty: markAllDirty || other.markAllDirty)
+      read: read || other.read, verify: max(verify, other.verify), markAllDirty: markAllDirty || other.markAllDirty,
+      workoutEffortBackfill: workoutEffortBackfill || other.workoutEffortBackfill)
   }
 }
 
