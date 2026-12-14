@@ -502,15 +502,15 @@ import VitalCourierCore
     let second = Self.workoutSample()
     let third = Self.workoutSample()
     let readings = WorkoutEffortLookup(
-      mostRelevant: [],
+      mostRelevant: [Self.reading(first.uuid, Self.effortType, 3, end: "2026-09-27T10:00:00Z")],
       all: [
-        Self.reading(first.uuid, Self.effortType, 7, end: "2026-09-27T10:30:00Z"),
+        Self.reading(first.uuid, Self.effortType, 6, end: "2026-09-27T10:30:00Z"),
         Self.reading(second.uuid, Self.estimateType, 4, end: "2026-09-27T10:30:00Z"),
       ])
 
     let result = try await HealthKitSource.attachingEfforts(to: [first, second, third], gateOpen: true) { readings }
 
-    #expect(result[0].workout?.effortScore == 7)
+    #expect(result[0].workout?.effortScore == 3)
     #expect(result[0].workout?.estimatedEffortScore == nil)
     #expect(result[1].workout?.effortScore == nil)
     #expect(result[1].workout?.estimatedEffortScore == 4)
