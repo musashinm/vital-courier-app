@@ -93,6 +93,8 @@ extension ExportRunner {
     guard completed, !Task.isCancelled else { return }
     do {
       try store.completeWorkoutEffortBackfill()
+    } catch is CancellationError {
+      // A cancelled run stops quietly, like every other cancel point in the runner; the row stays unset.
     } catch {
       errors.append("effort backfill: \(error)")
     }

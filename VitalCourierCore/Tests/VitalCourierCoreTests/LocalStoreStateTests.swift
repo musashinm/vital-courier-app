@@ -74,6 +74,19 @@ import Testing
     #expect(try store.dirtyEntries().isEmpty)
   }
 
+  @Test func aCancelledTaskLeavesNoBackfillRowAndNoMarks() async throws {
+    let store = try storeWithTwoWorkoutDaysAndStepsCleared()
+    let task = Task {
+      while !Task.isCancelled { await Task.yield() }
+      try store.completeWorkoutEffortBackfill()
+    }
+    task.cancel()
+
+    await #expect(throws: CancellationError.self) { try await task.value }
+    #expect(try store.workoutEffortBackfillDone() == false)
+    #expect(try store.dirtyEntries().isEmpty)
+  }
+
   @Test func theBackfillRowSurvivesClearLocalCopy() throws {
     let store = try storeWithTwoWorkoutDaysAndStepsCleared()
     try store.completeWorkoutEffortBackfill()

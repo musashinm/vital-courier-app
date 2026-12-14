@@ -13,10 +13,12 @@ extension LocalStore {
     }
   }
 
-  /// Dirties every stored workout day and records the backfill as done, in one transaction, so the marks are durable before the row exists.
+  /// Dirties every stored workout day and records the backfill as done, in one transaction, so the marks are durable before the row exists. Throws `CancellationError` (and writes nothing) when the calling task is cancelled.
   public func completeWorkoutEffortBackfill() throws {
     try write { db in
       try Self.markEveryWorkoutDayDirty(db)
+      // A run cancelled while this transaction waited or wrote must not leave the row: throwing rolls the marks back too, so the next app-open repeats the pass.
+      try Task.checkCancellation()
       try db.execute(
         sql: "INSERT INTO setting (settingKey, settingValue) VALUES (?, '1') ON CONFLICT(settingKey) DO NOTHING",
         arguments: [Self.workoutEffortBackfillSettingKey])

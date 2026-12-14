@@ -1012,10 +1012,21 @@ extension ExportRunnerWriteTests {
     #expect(try store.dirtyEntries().isEmpty)
     await health.setSamples([sample], for: .workouts)
     await health.setEarliest(sample.start)
+    // What 0.6.0 left behind: a 13-column CSV and a JSON whose workout has no effort keys.
+    let csvPath = "Vital Courier/csv/workouts/2026-10.csv"
+    let jsonPath = "Vital Courier/json/workouts/2026-10.json"
+    let legacyHeader =
+      "uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,averageHeartRate,maxHeartRate"
+    try destination.write(Data((legacyHeader + "\n" + sample.uuid.uuidString + ",old\n").utf8), to: csvPath)
+    try destination.write(
+      Data(#"{"samples":[{"uuid":"\#(sample.uuid.uuidString)","workout":{"duration":1800}}]}"#.utf8), to: jsonPath)
 
     _ = await run(makeEffortRewriteRunner(store: store, health: health, destination: destination), .appOpen)
 
-    let csv = try #require(destination.text(at: "Vital Courier/csv/workouts/2026-10.csv"))
+    #expect(destination.writeCount(at: csvPath) == 2)
+    #expect(destination.writeCount(at: jsonPath) == 2)
+    let csv = try #require(destination.text(at: csvPath))
+    #expect(!csv.contains(",old"))
     #expect(csv.hasPrefix(CSVWriter.workoutHeader + "\n"))
     #expect(csv.hasPrefix("uuid,start,end,value,unit,source,device,metadata,duration,"))
     #expect(csv.split(separator: "\n")[0].hasSuffix(",effortScore,estimatedEffortScore"))
