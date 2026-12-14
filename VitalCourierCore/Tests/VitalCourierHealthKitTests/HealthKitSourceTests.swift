@@ -315,15 +315,15 @@ import VitalCourierCore
 
   @Test func twoRatingsPickTheLatestEndThenTheLargerUUID() {
     let workout = UUID()
+    let smaller = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    let larger = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
     let different = [
-      Self.reading(workout, Self.effortType, 4, end: "2026-09-27T10:30:00Z"),
-      Self.reading(workout, Self.effortType, 9, end: "2026-09-27T10:45:00Z"),
+      Self.reading(workout, Self.effortType, 4, end: "2026-09-27T10:30:00Z", sample: larger),
+      Self.reading(workout, Self.effortType, 9, end: "2026-09-27T10:45:00Z", sample: smaller),
     ]
     #expect(HealthKitSource.workoutEfforts(from: different)[workout]?.effortScore == 9)
     #expect(HealthKitSource.workoutEfforts(from: different.reversed())[workout]?.effortScore == 9)
 
-    let smaller = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
-    let larger = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
     let equal = [
       Self.reading(workout, Self.effortType, 3, end: "2026-09-27T10:30:00Z", sample: smaller),
       Self.reading(workout, Self.effortType, 6, end: "2026-09-27T10:30:00Z", sample: larger),
@@ -454,6 +454,7 @@ import VitalCourierCore
       recorder.ran = true
       return []
     }
+    #expect(result.map(\.uuid) == samples.map(\.uuid))
     #expect(result.allSatisfy { $0.workout?.effortsRead == false })
     #expect(!recorder.ran)
   }
