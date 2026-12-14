@@ -9,6 +9,7 @@ final class AllowedFlag: Sendable {
   private let storage: Mutex<Bool>
   init(_ value: Bool) { storage = Mutex(value) }
   var value: Bool { storage.withLock { $0 } }
+  func set(_ value: Bool) { storage.withLock { $0 = value } }
 }
 
 @Suite struct ExportRunnerBackfillTests {
@@ -22,12 +23,13 @@ final class AllowedFlag: Sendable {
   let novemberCSV = "Vital Courier/csv/workouts/2026-11.csv"
 
   func makeRunner(
-    store: LocalStore, health: FakeHealthSource, destination: FakeDestination, allowed: AllowedFlag
+    store: LocalStore, health: FakeHealthSource, destination: FakeDestination, allowed: AllowedFlag,
+    enabledTypes: [HealthType] = [.workouts]
   ) -> ExportRunner {
     let formats = allFormats
     return ExportRunner(
       store: store, health: health, destination: { destination }, now: { date("2026-12-13T15:00:00Z") },
-      timeZone: { saoPaulo }, enabledTypes: { [.workouts] }, exportFormats: { formats },
+      timeZone: { saoPaulo }, enabledTypes: { enabledTypes }, exportFormats: { formats },
       coveredExportFormats: { formats }, workoutEffortBackfillAllowed: { allowed.value })
   }
 
@@ -88,6 +90,30 @@ final class AllowedFlag: Sendable {
     #expect(await fixture.health.requestedSampleIntervals[.workouts]?.count == 1)
     #expect(try fixture.store.dirtyEntries().isEmpty)
     #expect(fixture.destination.writeOrder.isEmpty)
+  }
+
+  @Test func theBackfillVerifiesWorkoutsAlone() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let allowed = AllowedFlag(true)
+    try await seedStoredWorkouts(store: store, health: health)
+    let runner = makeRunner(
+      store: store, health: health, destination: FakeDestination(), allowed: allowed,
+      enabledTypes: [.workouts, .steps])
+    await runner.run(trigger: .appOpen, options: backfillOptions) {}
+
+    #expect(try store.workoutEffortBackfillDone())
+    let stepsIntervals = await health.requestedSampleIntervals[.steps] ?? []
+    #expect(stepsIntervals.count == 1)
+    #expect(stepsIntervals.first?.start == date("2026-11-13T15:00:00Z"))
+  }
+
+  @Test func aFlagFlippedAfterTheRunnerExistsStillBackfills() async throws {
+    let fixture = try await makeFixture(allowed: false)
+    fixture.allowed.set(true)
+    await run(fixture)
+
+    #expect(try fixture.store.workoutEffortBackfillDone())
   }
 
   @Test func aCompleteBackfillWritesTheRowAndDirtiesEveryWorkoutDay() async throws {

@@ -42,6 +42,38 @@ import Testing
       ])
   }
 
+  func failEveryInsert(into sql: String, store: LocalStore) throws {
+    try store.dbQueue.write { db in
+      try db.execute(sql: sql)
+    }
+  }
+
+  @Test func aFailedMarkWriteLeavesNoBackfillRow() throws {
+    let store = try storeWithTwoWorkoutDaysAndStepsCleared()
+    try failEveryInsert(
+      into: "CREATE TRIGGER failDirtyInsert BEFORE INSERT ON dirty BEGIN SELECT RAISE(ABORT, 'no marks'); END",
+      store: store)
+
+    #expect(throws: (any Error).self) { try store.completeWorkoutEffortBackfill() }
+    #expect(try store.workoutEffortBackfillDone() == false)
+    #expect(try store.dirtyEntries().isEmpty)
+  }
+
+  @Test func aFailedRowWriteLeavesNoDirtyMarks() throws {
+    let store = try storeWithTwoWorkoutDaysAndStepsCleared()
+    try failEveryInsert(
+      into: """
+        CREATE TRIGGER failRowInsert BEFORE INSERT ON setting
+        WHEN NEW.settingKey = 'workoutEffortBackfillDone'
+        BEGIN SELECT RAISE(ABORT, 'no row'); END
+        """,
+      store: store)
+
+    #expect(throws: (any Error).self) { try store.completeWorkoutEffortBackfill() }
+    #expect(try store.workoutEffortBackfillDone() == false)
+    #expect(try store.dirtyEntries().isEmpty)
+  }
+
   @Test func theBackfillRowSurvivesClearLocalCopy() throws {
     let store = try storeWithTwoWorkoutDaysAndStepsCleared()
     try store.completeWorkoutEffortBackfill()
