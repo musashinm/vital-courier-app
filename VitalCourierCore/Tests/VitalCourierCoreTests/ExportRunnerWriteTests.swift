@@ -1015,9 +1015,10 @@ extension ExportRunnerWriteTests {
     // What 0.6.0 left behind: a 13-column CSV and a JSON whose workout has no effort keys.
     let csvPath = "Vital Courier/csv/workouts/2026-10.csv"
     let jsonPath = "Vital Courier/json/workouts/2026-10.json"
-    let legacyHeader =
-      "uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,averageHeartRate,maxHeartRate"
-    try destination.write(Data((legacyHeader + "\n" + sample.uuid.uuidString + ",old\n").utf8), to: csvPath)
+    let legacyHeader = CSVWriter.header + ",duration,activeEnergy,distance,heartRateAverage,heartRateMaximum"
+    let legacyRow =
+      sample.uuid.uuidString + ",2026-10-10T12:00:00Z,2026-10-10T12:30:00Z,running,s,old,,,1800,,,,"
+    try destination.write(Data((legacyHeader + "\n" + legacyRow + "\n").utf8), to: csvPath)
     try destination.write(
       Data(#"{"samples":[{"uuid":"\#(sample.uuid.uuidString)","workout":{"duration":1800}}]}"#.utf8), to: jsonPath)
 
