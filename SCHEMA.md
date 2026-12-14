@@ -206,7 +206,7 @@ Each sample has:
 - `source`: the app or device name that wrote the sample.
 - `device`: always present, `null` when unknown.
 - `metadata`: an object of string to string. HealthKit values are saved as text.
-- `workout`: only on `workouts` samples. An object with seven keys, always all present: `duration` in seconds, `activeEnergy` in joules, `distance` in metres, `heartRateAverage` and `heartRateMaximum` in `count/s`, `effortScore`, the user's effort rating, and `estimatedEffortScore`, Apple's estimate, both unitless (HealthKit's `appleEffortScore`; Fitness shows 1 to 10) and written as HealthKit gives them. A key is `null` when HealthKit has no value for it. `duration` is never `null`.
+- `workout`: only on `workouts` samples. An object with seven keys, always all present: `duration` in seconds, `activeEnergy` in joules, `distance` in metres, `heartRateAverage` and `heartRateMaximum` in `count/s`, `effortScore`, the user's effort rating, and `estimatedEffortScore`, Apple's estimate, both unitless (HealthKit's `appleEffortScore`; Fitness shows 1 to 10) and written as HealthKit gives them. When Health holds several ratings for a workout (a re-rating in Fitness keeps the old one), `effortScore` is the one HealthKit reports as most relevant; if HealthKit reports none as most relevant, it is the rating with the latest end date, and the larger sample UUID when the dates are equal. `estimatedEffortScore` is picked the same way among Apple's estimates. A key is `null` when HealthKit has no value for it. `duration` is never `null`.
 
 Samples are sorted by `start`, then `uuid`.
 

@@ -57,7 +57,7 @@ public final class HealthKitSource: HealthSource {
     let added =
       type == .workouts
       ? try await Self.attachingEfforts(to: mapped, gateOpen: workoutEffortsReadable()) {
-        try await effortReadings(forWorkoutsMatching: HKQuery.predicateForObjects(with: workoutIDs))
+        try await effortLookup(forWorkoutsMatching: HKQuery.predicateForObjects(with: workoutIDs))
       }
       : mapped
     return HealthChanges(
@@ -83,7 +83,7 @@ public final class HealthKitSource: HealthSource {
     let mapped = try samples.map { try Self.healthSample(from: $0, type: type) }
     guard type == .workouts else { return mapped }
     return try await Self.attachingEfforts(to: mapped, gateOpen: workoutEffortsReadable()) {
-      try await effortReadings(forWorkoutsMatching: window)
+      try await effortLookup(forWorkoutsMatching: window)
     }
   }
 

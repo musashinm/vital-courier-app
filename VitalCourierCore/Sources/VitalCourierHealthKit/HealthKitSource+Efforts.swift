@@ -19,18 +19,33 @@ struct WorkoutEfforts: Equatable, Sendable {
   var estimatedEffortScore: Double?
 }
 
+/// What the two effort queries returned for a batch: the `.mostRelevant` readings and the `.default` ones.
+struct WorkoutEffortLookup: Equatable, Sendable {
+  var mostRelevant: [WorkoutEffortReading]
+  var all: [WorkoutEffortReading]
+}
+
 extension HealthKitSource {
-  /// Picks each workout's rating and estimate from its readings: only workout-level readings count, and of several for the same identifier the latest `endDate` wins. The sample UUID step only keeps the choice stable between runs, so Verify never flips the stored value.
-  static func workoutEfforts(from readings: [WorkoutEffortReading]) -> [UUID: WorkoutEfforts] {
-    var efforts: [UUID: WorkoutEfforts] = [:]
-    for (workout, group) in Dictionary(grouping: readings.filter(\.activityIsNil), by: \.workoutUUID) {
-      func latest(_ identifier: HKQuantityTypeIdentifier) -> Double? {
-        group.filter { $0.identifier == identifier }
-          .max { ($0.endDate, $0.sampleUUID.uuidString) < ($1.endDate, $1.sampleUUID.uuidString) }?.value
+  /// Picks each workout's rating and estimate. Only workout-level readings count. The rating is the pick over `mostRelevant`'s ratings (what HealthKit reports after a re-rating in Fitness), or over `all`'s ratings when `mostRelevant` has none. The estimate is the pick over `all`'s estimates. Of several readings for one identifier the latest `endDate` wins; the sample UUID step only keeps the choice stable between runs, so Verify never flips the stored value.
+  static func workoutEfforts(mostRelevant: [WorkoutEffortReading], all: [WorkoutEffortReading]) -> [UUID:
+    WorkoutEfforts]
+  {
+    func pick(_ readings: [WorkoutEffortReading], _ identifier: HKQuantityTypeIdentifier) -> [UUID: Double] {
+      var picked: [UUID: Double] = [:]
+      let workoutLevel = readings.filter { $0.activityIsNil && $0.identifier == identifier }
+      for (workout, group) in Dictionary(grouping: workoutLevel, by: \.workoutUUID) {
+        picked[workout] =
+          group.max { ($0.endDate, $0.sampleUUID.uuidString) < ($1.endDate, $1.sampleUUID.uuidString) }?.value
       }
-      let picked = WorkoutEfforts(
-        effortScore: latest(.workoutEffortScore), estimatedEffortScore: latest(.estimatedWorkoutEffortScore))
-      if picked.effortScore != nil || picked.estimatedEffortScore != nil { efforts[workout] = picked }
+      return picked
+    }
+    let relevantRatings = pick(mostRelevant, .workoutEffortScore)
+    let fallbackRatings = pick(all, .workoutEffortScore)
+    let estimates = pick(all, .estimatedWorkoutEffortScore)
+    var efforts: [UUID: WorkoutEfforts] = [:]
+    for workout in Set(relevantRatings.keys).union(fallbackRatings.keys).union(estimates.keys) {
+      efforts[workout] = WorkoutEfforts(
+        effortScore: relevantRatings[workout] ?? fallbackRatings[workout], estimatedEffortScore: estimates[workout])
     }
     return efforts
   }
@@ -59,7 +74,7 @@ extension HealthKitSource {
 
   /// Fills each workout's two effort fields from one lookup for the whole batch. With the gate closed the workouts are marked `effortsRead == false` and nothing is looked up, so the store and Verify leave stored scores alone. A throwing lookup throws unchanged.
   static func attachingEfforts(
-    to samples: [HealthSample], gateOpen: Bool, lookup: () async throws -> [WorkoutEffortReading]
+    to samples: [HealthSample], gateOpen: Bool, lookup: () async throws -> WorkoutEffortLookup
   ) async throws -> [HealthSample] {
     guard samples.contains(where: { $0.type == .workouts }) else { return samples }
     var result = samples
@@ -67,19 +82,37 @@ extension HealthKitSource {
       for index in result.indices where result[index].type == .workouts { result[index].workout?.effortsRead = false }
       return result
     }
-    let efforts = workoutEfforts(from: try await lookup())
+    let found = try await lookup()
+    let efforts = workoutEfforts(mostRelevant: found.mostRelevant, all: found.all)
     for index in result.indices where result[index].type == .workouts {
-      let found = efforts[result[index].uuid]
-      result[index].workout?.effortScore = found?.effortScore
-      result[index].workout?.estimatedEffortScore = found?.estimatedEffortScore
+      let picked = efforts[result[index].uuid]
+      result[index].workout?.effortScore = picked?.effortScore
+      result[index].workout?.estimatedEffortScore = picked?.estimatedEffortScore
       result[index].workout?.effortsRead = true
     }
     return result
   }
 
-  /// Every effort reading tied to the workouts matching `predicate`, through one `HKWorkoutEffortRelationshipQueryDescriptor`.
-  func effortReadings(forWorkoutsMatching predicate: NSPredicate) async throws -> [WorkoutEffortReading] {
-    let descriptor = HKWorkoutEffortRelationshipQueryDescriptor(predicate: predicate, anchor: nil, option: .default)
+  /// Both lookups for the workouts matching `predicate`. A throw from either query throws the whole lookup.
+  func effortLookup(forWorkoutsMatching predicate: NSPredicate) async throws -> WorkoutEffortLookup {
+    try await Self.combiningEffortQueries(
+      mostRelevant: { try await effortReadings(forWorkoutsMatching: predicate, option: .mostRelevant) },
+      all: { try await effortReadings(forWorkoutsMatching: predicate, option: .default) })
+  }
+
+  /// Runs the `.mostRelevant` query, then the `.default` one. A throw from either throws the whole lookup, so a failed second query is never read as "no estimate".
+  static func combiningEffortQueries(
+    mostRelevant: () async throws -> [WorkoutEffortReading], all: () async throws -> [WorkoutEffortReading]
+  ) async throws -> WorkoutEffortLookup {
+    let relevant = try await mostRelevant()
+    return WorkoutEffortLookup(mostRelevant: relevant, all: try await all())
+  }
+
+  /// Every effort reading tied to the workouts matching `predicate`, through one `HKWorkoutEffortRelationshipQueryDescriptor` with the given option.
+  private func effortReadings(
+    forWorkoutsMatching predicate: NSPredicate, option: HKWorkoutEffortRelationshipQueryOptions
+  ) async throws -> [WorkoutEffortReading] {
+    let descriptor = HKWorkoutEffortRelationshipQueryDescriptor(predicate: predicate, anchor: nil, option: option)
     let result: HKWorkoutEffortRelationshipQueryDescriptor.Result
     do {
       result = try await descriptor.result(for: healthStore)
