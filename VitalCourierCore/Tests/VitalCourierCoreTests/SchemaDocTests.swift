@@ -45,7 +45,8 @@ import Testing
     makeSample(
       type: .workouts, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:30:00Z", value: .category("running"),
       workout: WorkoutTotals(
-        duration: 1800, activeEnergy: 900_000, distance: 5000, heartRateAverage: 2.5, heartRateMaximum: 3))
+        duration: 1800, activeEnergy: 900_000, distance: 5000, heartRateAverage: 2.5, heartRateMaximum: 3,
+        effortScore: 7, estimatedEffortScore: 6.4))
   }
 
   static func keys(inNote data: Data) -> [String] {

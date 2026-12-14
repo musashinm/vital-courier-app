@@ -563,6 +563,92 @@ import Testing
     #expect(try store.dirtyEntries().map(\.day) == [day("2026-12-05")])
   }
 
+  private func makeEffortWorkout(uuid: UUID = UUID(), totals: WorkoutTotals) -> HealthSample {
+    makeSample(
+      type: .workouts, start: "2026-12-05T10:00:00Z", end: "2026-12-05T10:45:00Z", value: .category("running"),
+      uuid: uuid, workout: totals)
+  }
+
+  @Test func effortsRoundTripThroughTheStore() throws {
+    let store = try LocalStore.inMemory()
+    let totals = WorkoutTotals(duration: 1800, effortScore: 7, estimatedEffortScore: 6.4)
+    let workout = makeEffortWorkout(totals: totals)
+    try store.applyChanges(HealthChanges(added: [workout]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    #expect(try store.samples(type: .workouts, month: "2026-12").map(\.workout) == [totals])
+    #expect(try store.workouts(day: day("2026-12-05")).map(\.workout) == [totals])
+    let window = DateInterval(start: date("2026-12-01T00:00:00Z"), end: date("2026-12-31T00:00:00Z"))
+    #expect(try store.workoutTotals(startingIn: window)[workout.uuid]?.totals == totals)
+  }
+
+  @Test func reAddingAWorkoutReplacesItsEfforts() throws {
+    let store = try LocalStore.inMemory()
+    let uuid = UUID()
+    for score in [7.0, 8.0] {
+      try store.applyChanges(
+        HealthChanges(added: [makeEffortWorkout(uuid: uuid, totals: WorkoutTotals(duration: 1800, effortScore: score))]
+        ),
+        for: .workouts, fallbackTimeZone: saoPaulo)
+    }
+
+    #expect(try store.samples(type: .workouts, month: "2026-12").first?.workout?.effortScore == 8)
+    #expect(try rowCounts(store).workout == 1)
+  }
+
+  @Test func aReadEffortOfNilReplacesAStoredScore() throws {
+    let store = try LocalStore.inMemory()
+    let uuid = UUID()
+    for score in [7.0, nil] {
+      try store.applyChanges(
+        HealthChanges(added: [makeEffortWorkout(uuid: uuid, totals: WorkoutTotals(duration: 1800, effortScore: score))]
+        ),
+        for: .workouts, fallbackTimeZone: saoPaulo)
+    }
+
+    #expect(try store.samples(type: .workouts, month: "2026-12").first?.workout?.effortScore == nil)
+  }
+
+  @Test func anUnreadEffortKeepsTheStoredScores() throws {
+    let store = try LocalStore.inMemory()
+    let uuid = UUID()
+    let first = WorkoutTotals(duration: 1800, effortScore: 7, estimatedEffortScore: 6.4)
+    try store.applyChanges(
+      HealthChanges(added: [makeEffortWorkout(uuid: uuid, totals: first)]), for: .workouts, fallbackTimeZone: saoPaulo)
+    let unread = WorkoutTotals(duration: 1800, activeEnergy: 5, effortsRead: false)
+    try store.applyChanges(
+      HealthChanges(added: [makeEffortWorkout(uuid: uuid, totals: unread)]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    let stored = try #require(try store.samples(type: .workouts, month: "2026-12").first?.workout)
+    #expect(stored.activeEnergy == 5)
+    #expect(stored.effortScore == 7)
+    #expect(stored.estimatedEffortScore == 6.4)
+  }
+
+  @Test func aNewWorkoutWithUnreadEffortsStoresNulls() throws {
+    let store = try LocalStore.inMemory()
+    let unread = WorkoutTotals(duration: 1800, effortsRead: false)
+    try store.applyChanges(
+      HealthChanges(added: [makeEffortWorkout(totals: unread)]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    let stored = try #require(try store.samples(type: .workouts, month: "2026-12").first?.workout)
+    #expect(stored.effortScore == nil)
+    #expect(stored.estimatedEffortScore == nil)
+    #expect(stored.effortsRead)
+  }
+
+  @Test func deletingAWorkoutRemovesItsEfforts() throws {
+    let store = try LocalStore.inMemory()
+    let workout = makeEffortWorkout(totals: WorkoutTotals(duration: 1800, effortScore: 7, estimatedEffortScore: 6))
+    try store.applyChanges(HealthChanges(added: [workout]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.applyChanges(HealthChanges(deletedUUIDs: [workout.uuid]), for: .workouts, fallbackTimeZone: saoPaulo)
+
+    let effortRows = try store.dbQueue.read { db in
+      try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM workout WHERE effortScore IS NOT NULL")
+    }
+    #expect(effortRows == 0)
+    #expect(try rowCounts(store).workout == 0)
+  }
+
   @Test func aWorkoutAcrossMidnightDirtiesOnlyItsStartDay() throws {
     let store = try LocalStore.inMemory()
     // 23:40 to 00:20 Sao Paulo time.

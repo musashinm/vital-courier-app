@@ -1353,6 +1353,83 @@ import Testing
     #expect(entries.map(\.day) == [day("2026-09-27")])
   }
 
+  private func storedEffortWorkout(
+    store: LocalStore, uuid: UUID, effortScore: Double? = 7
+  ) throws -> HealthSample {
+    let stored = workoutWithEffort(uuid: uuid, effortScore: effortScore)
+    try store.applyChanges(HealthChanges(added: [stored]), for: .workouts, fallbackTimeZone: saoPaulo)
+    try store.clearDirty(type: .workouts, day: day("2026-09-27"))
+    #expect(try store.dirtyEntries().isEmpty)
+    return stored
+  }
+
+  private func workoutWithEffort(uuid: UUID, effortScore: Double?, effortsRead: Bool = true) -> HealthSample {
+    makeSample(
+      type: .workouts, start: "2026-09-27T10:00:00Z", end: nil, value: .category("running"), uuid: uuid,
+      workout: WorkoutTotals(duration: 1800, effortScore: effortScore, effortsRead: effortsRead))
+  }
+
+  @Test func verifyReplacesAChangedEffortScore() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let uuid = UUID()
+    _ = try storedEffortWorkout(store: store, uuid: uuid)
+    await health.setSamples([workoutWithEffort(uuid: uuid, effortScore: 8)], for: .workouts)
+
+    _ = await makeWorkoutRunner(store: store, health: health).run(
+      trigger: .appOpen, options: .forTrigger(.appOpen)
+    ) {}
+
+    #expect(try store.samples(type: .workouts, month: "2026-09").first?.workout?.effortScore == 8)
+    let entries = try store.dirtyEntries()
+    #expect(entries.map(\.type) == [.workouts])
+    #expect(entries.map(\.day) == [day("2026-09-27")])
+  }
+
+  @Test func verifyLeavesUnchangedEffortsAlone() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let uuid = UUID()
+    _ = try storedEffortWorkout(store: store, uuid: uuid)
+    await health.setSamples([workoutWithEffort(uuid: uuid, effortScore: 7)], for: .workouts)
+
+    _ = await makeWorkoutRunner(store: store, health: health).run(
+      trigger: .appOpen, options: .forTrigger(.appOpen)
+    ) {}
+
+    #expect(try store.dirtyEntries().isEmpty)
+  }
+
+  @Test func verifyStoresADeletedRatingAsNull() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let uuid = UUID()
+    _ = try storedEffortWorkout(store: store, uuid: uuid)
+    await health.setSamples([workoutWithEffort(uuid: uuid, effortScore: nil)], for: .workouts)
+
+    _ = await makeWorkoutRunner(store: store, health: health).run(
+      trigger: .appOpen, options: .forTrigger(.appOpen)
+    ) {}
+
+    #expect(try store.samples(type: .workouts, month: "2026-09").first?.workout?.effortScore == nil)
+    #expect(try store.dirtyEntries().map(\.day) == [day("2026-09-27")])
+  }
+
+  @Test func verifyIgnoresEffortsThatWereNotRead() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let uuid = UUID()
+    _ = try storedEffortWorkout(store: store, uuid: uuid)
+    await health.setSamples([workoutWithEffort(uuid: uuid, effortScore: nil, effortsRead: false)], for: .workouts)
+
+    _ = await makeWorkoutRunner(store: store, health: health).run(
+      trigger: .appOpen, options: .forTrigger(.appOpen)
+    ) {}
+
+    #expect(try store.dirtyEntries().isEmpty)
+    #expect(try store.samples(type: .workouts, month: "2026-09").first?.workout?.effortScore == 7)
+  }
+
   @Test func verifyLeavesUnchangedWorkoutTotalsAlone() async throws {
     let store = try LocalStore.inMemory()
     let health = FakeHealthSource()

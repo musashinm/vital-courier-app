@@ -405,6 +405,45 @@ import Testing
     #expect(survived.workoutRows == 0)
   }
 
+  @Test func v6WorkoutEffortKeepsEveryWorkoutRow() throws {
+    let dbQueue = try DatabaseQueue()
+    try LocalStore.migrator.migrate(dbQueue, upTo: "v5-workout")
+    try dbQueue.write { db in
+      try db.execute(
+        sql: """
+          INSERT INTO sample (uuid, type, startTime, endTime, valueNumber, valueText, source, device, metadata, zone, day, month)
+          VALUES ('22222222-2222-2222-2222-222222222222', 'workouts', 100, 1900, NULL, 'running', 'Watch', NULL, '{}', 'America/Sao_Paulo', '2026-12-10', '2026-12');
+          INSERT INTO workout (uuid, durationSeconds, activeEnergyJoules, distanceMetres, heartRateAverage, heartRateMaximum)
+          VALUES ('22222222-2222-2222-2222-222222222222', 1800, 900000, NULL, NULL, NULL);
+          INSERT INTO sample (uuid, type, startTime, endTime, valueNumber, valueText, source, device, metadata, zone, day, month)
+          VALUES ('11111111-1111-1111-1111-111111111111', 'steps', 100, 200, 42, NULL, 'iPhone', NULL, '{}', 'America/Sao_Paulo', '2026-12-10', '2026-12');
+          """)
+    }
+
+    try LocalStore.migrator.migrate(dbQueue)
+
+    let survived = try dbQueue.read { db in
+      (
+        sampleRows: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sample"),
+        stepsValue: try Double.fetchOne(db, sql: "SELECT valueNumber FROM sample WHERE type = 'steps'"),
+        workoutText: try String.fetchOne(db, sql: "SELECT valueText FROM sample WHERE type = 'workouts'"),
+        duration: try Double.fetchOne(db, sql: "SELECT durationSeconds FROM workout"),
+        energy: try Double.fetchOne(db, sql: "SELECT activeEnergyJoules FROM workout"),
+        effortRow: try Row.fetchOne(db, sql: "SELECT effortScore, estimatedEffortScore FROM workout")
+      )
+    }
+    #expect(survived.sampleRows == 2)
+    #expect(survived.stepsValue == 42)
+    #expect(survived.workoutText == "running")
+    #expect(survived.duration == 1800)
+    #expect(survived.energy == 900_000)
+    let effortRow = try #require(survived.effortRow)
+    let effortScore: Double? = effortRow["effortScore"]
+    let estimatedEffortScore: Double? = effortRow["estimatedEffortScore"]
+    #expect(effortScore == nil)
+    #expect(estimatedEffortScore == nil)
+  }
+
   @Test func clearLocalCopyEmptiesSampleAndWorkout() throws {
     let store = try LocalStore.inMemory()
     let totals = WorkoutTotals(duration: 1800, activeEnergy: 900_000)

@@ -147,7 +147,7 @@ public final class ExportRunner: Sendable {
           var changed: [HealthSample] = []
           if type == .workouts {
             let stored = try store.workoutTotals(startingIn: window)
-            changed = remote.filter { sample in stored[sample.uuid].map { $0.totals != sample.workout } ?? false }
+            changed = remote.filter { stored[$0.uuid]?.totals.isChanged(by: $0.workout) ?? false }
           }
           if missing.isEmpty && removed.isEmpty && changed.isEmpty { continue }
           try store.applyChanges(
