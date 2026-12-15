@@ -191,6 +191,31 @@ check_count() {
   fi
 }
 
+# Checks that the entries directly under test_results_path are exactly the given names, one per
+# line, sorted: check_results_entries <name> <expected entries>
+check_results_entries() {
+  actual_entries=$(ls -A "$test_results_path")
+  if [ "$actual_entries" = "$2" ]; then
+    echo "ok   $1"
+  else
+    echo "FAIL $1: found '$actual_entries', expected '$2'"
+    failed_case_count=$((failed_case_count + 1))
+  fi
+}
+
+# Checks the diagnostic block of the last case, from its first "---" line up to the "Result bundle
+# kept at" line, against the expected text line for line: check_diagnostic_block <name> <expected>
+check_diagnostic_block() {
+  actual_block=$(sed -n '/^--- /,/^Result bundle kept at /{/^Result bundle kept at /!p;}' "$case_output")
+  if [ "$actual_block" = "$2" ]; then
+    echo "ok   $1"
+  else
+    echo "FAIL $1"
+    printf '%s\n' "$actual_block" | sed 's/^/     | /'
+    failed_case_count=$((failed_case_count + 1))
+  fi
+}
+
 # Sets the stubs for the next case: set_stubs <priming status> <full status> <bundle> <xcrun status>
 # <expected xcodebuild passes>. Plain assignments, since a prefix assignment on a function call
 # stays set in sh.
@@ -212,7 +237,8 @@ mkdir "$test_results_path/app-tests-20260101-000000-older/app-tests.xcresult"
 
 set_stubs 0 0 failures 0 "priming full"
 run_case "both passes succeed" 0
-check_count "a passing run deletes its bundles and keeps older ones" "$(kept_bundle_count)" 1
+check_results_entries "a passing run deletes its folders and keeps older ones" \
+  "app-tests-20260101-000000-older"
 if [ -d "$test_results_path/app-tests-20260101-000000-older/app-tests.xcresult" ]; then
   echo "ok   the older bundle is the one that survived"
 else
@@ -228,6 +254,11 @@ run_case "the full pass fails after priming" 65 \
   "/repo/AppTests/AppLinksTests.swift:9: Expectation failed: portuguese" \
   "--- HomeSummaryTextTests/summaryCopyMatchesTheDesign()" \
   "Expectation failed: Bool(false)"
+check_diagnostic_block "the diagnostics come in order, one message per issue" "--- AppLinksTests/privacyPolicyOpensThePageInTheAppLanguage()
+/repo/AppTests/AppLinksTests.swift:8: Expectation failed: english
+/repo/AppTests/AppLinksTests.swift:9: Expectation failed: portuguese
+--- HomeSummaryTextTests/summaryCopyMatchesTheDesign()
+Expectation failed: Bool(false)"
 grep '^Result bundle kept at ' "$case_output" | sed 's/^Result bundle kept at //' >"$work_folder/kept.txt"
 if [ -d "$(cat "$work_folder/kept.txt")" ]; then
   echo "ok   the printed bundle exists"
