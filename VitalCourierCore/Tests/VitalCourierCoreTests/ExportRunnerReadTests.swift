@@ -626,6 +626,26 @@ import Testing
       ])
   }
 
+  @Test func aPhysicalEffortDayStoresTheAverageAndItsRange() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    await health.queue(
+      HealthChanges(added: [
+        makeSample(
+          type: .physicalEffort, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:01:00Z", value: .quantity(1.2))
+      ]), for: .physicalEffort)
+    await health.setStatisticRange(
+      DailyStatistic(value: 3.4, minimum: 1, maximum: 13.5), for: .physicalEffort, day: day("2026-09-27"))
+
+    _ = await makeRunner(store: store, health: health).run(trigger: .observerWake, options: .forTrigger(.observerWake))
+    {}
+
+    #expect(
+      try store.dailyValues(day: day("2026-09-27")) == [
+        .physicalEffort: DailyValue(value: 3.4, minimum: 1, maximum: 13.5)
+      ])
+  }
+
   @Test func aBloodGlucoseDayStoresTheAverageAndItsRange() async throws {
     let store = try LocalStore.inMemory()
     let health = FakeHealthSource()

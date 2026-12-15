@@ -16,6 +16,7 @@ import VitalCourierCore
     #expect(HealthType.restingEnergy.category == .activity)
     #expect(HealthType.flightsClimbed.category == .activity)
     #expect(HealthType.standMinutes.category == .activity)
+    #expect(HealthType.physicalEffort.category == .activity)
     #expect(HealthType.timeInDaylight.category == .otherData)
     #expect(HealthType.heartRateVariability.category == .heart)
     #expect(HealthType.heartRateRecovery.category == .heart)
@@ -68,10 +69,10 @@ import VitalCourierCore
 
   @Test func pendingFixtureMapsEveryIdentifierOnce() {
     let allIdentifiers = pendingIdentifiersByCategory.values.flatMap { $0 }
-    #expect(allIdentifiers.count == 159)
-    #expect(Set(allIdentifiers).count == 159)
+    #expect(allIdentifiers.count == 158)
+    #expect(Set(allIdentifiers).count == 158)
     let expectedCounts: [HealthCategory: Int] = [
-      .activity: 21, .bodyMeasurements: 4, .cycleTracking: 15, .hearing: 6, .heart: 12, .mentalWellbeing: 2,
+      .activity: 20, .bodyMeasurements: 4, .cycleTracking: 15, .hearing: 6, .heart: 12, .mentalWellbeing: 2,
       .mobility: 8, .nutrition: 39, .respiratory: 4, .sleep: 0, .symptoms: 39, .vitals: 1, .otherData: 8,
     ]
     for category in HealthCategory.allCases {
@@ -85,7 +86,7 @@ import VitalCourierCore
       "walkingStepLength", "walkingAsymmetryPercentage", "walkingDoubleSupportPercentage", "timeInDaylight",
       "appleSleepingBreathingDisturbances", "bodyFatPercentage", "leanBodyMass", "bodyMassIndex",
       "distanceCycling", "distanceSwimming", "heartRateRecoveryOneMinute", "workout", "workoutEffortScore",
-      "estimatedWorkoutEffortScore",
+      "estimatedWorkoutEffortScore", "physicalEffort",
     ]
     #expect(Set(allIdentifiers).isDisjoint(with: currentIdentifiers))
   }

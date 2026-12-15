@@ -50,7 +50,7 @@ Only the formats you turned on are written. Turning one off deletes nothing.
 - A JSON or CSV sample goes in the month of its `start`, in that sample's zone.
 - Weight, body fat percentage, lean body mass, body mass index, workouts, menstrual flow and spotting count on the day of the sample's `start`, in that sample's zone.
 - Sleep, wrist temperature and breathing disturbances belong to the wake day: for sleep, the day the last asleep sample of the night ends; for wrist temperature and breathing disturbances, the day their sample ends; all in that sample's zone.
-- Twenty-three types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, cycling distance, swimming distance, resting energy, flights climbed, stand minutes, time in daylight, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, heart rate recovery, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
+- Twenty-four types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, cycling distance, swimming distance, resting energy, flights climbed, stand minutes, physical effort, time in daylight, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, heart rate recovery, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
 
 ### Types
 
@@ -68,6 +68,7 @@ One row per type. The `type` column is the JSON `type` field, `folder` is the fo
 | `restingEnergy` | `resting-energy` | `J` |
 | `flightsClimbed` | `flights-climbed` | `count` |
 | `standMinutes` | `stand-minutes` | `s` |
+| `physicalEffort` | `physical-effort` | `kcal/(kg*hr)` |
 | `timeInDaylight` | `time-in-daylight` | `s` |
 | `walkingSpeed` | `walking-speed` | `m/s` |
 | `walkingStepLength` | `walking-step-length` | `m` |
@@ -115,6 +116,9 @@ Keys, in file order:
 | `vc_resting_energy_kcal` | kcal | whole number, rounded |
 | `vc_flights_climbed` | flights | integer, truncated toward zero |
 | `vc_stand_minutes` | minutes | integer, truncated toward zero |
+| `vc_physical_effort` | METs (`kcal/(kg*hr)`), physical effort, the day's average | one decimal |
+| `vc_physical_effort_min` | METs (`kcal/(kg*hr)`), physical effort, the day's lowest reading | one decimal |
+| `vc_physical_effort_max` | METs (`kcal/(kg*hr)`), physical effort, the day's highest reading | one decimal |
 | `vc_daylight_minutes` | minutes, time in daylight | integer, truncated toward zero |
 | `vc_walking_speed_kmh` | km/h | one decimal |
 | `vc_step_length_cm` | cm, walking step length | whole number, rounded |
@@ -155,6 +159,8 @@ Keys, in file order:
 
 Each minimum and maximum is written on its own. A missing minimum or maximum never hides the average.
 
+`vc_physical_effort` is Apple's physical effort in METs, which HealthKit stores as `kcal/(kg*hr)`. 1 is sitting at rest, and harder activity reads several times that. Apple Watch writes it all day, not only in workouts. The average is the plain arithmetic mean of the day's samples, not weighted by time, so when the Watch writes more often during activity, active minutes weigh more. The Health app shows the day as the minimum and maximum, and the minimum is often 1.
+
 `vc_breathing_disturbances` is Apple's estimate of breathing disturbances per hour of the sleep recording, which HealthKit stores in its `count` unit. It is a rate (events per hour), not a total count of events, so don't add nights together. Apple classifies a night as elevated at or above 11.0 events per hour (`HKAppleSleepingBreathingDisturbancesClassification.elevated.minimum`, pinned by a test). The note rounds to one decimal, so a value just under the threshold can show as 11.0 there. Compare the raw JSON or CSV sample instead: the one with the latest `end` whose wake day it is. The app exports only the value, not the classification.
 
 `vc_bmi` is a BMI sample stored in Health, written by a scale, another app or entered by hand. The app never computes BMI from weight and height, so a day with weight but no stored BMI sample has no `vc_bmi`.
@@ -178,7 +184,7 @@ One line per kept workout in start order: the start time (24-hour, in the workou
 
 ### How each daily value is built
 
-- Steps, exercise minutes, active energy, walking + running distance, cycling distance, swimming distance, resting energy, flights climbed, stand minutes and time in daylight are the day's sum. Resting and walking heart rate, walking speed, walking step length, walking asymmetry, double support time, heart rate recovery and cardio fitness are the day's average. Heart rate, heart rate variability, respiratory rate and blood glucose are the average plus the minimum and maximum. Blood oxygen is the minimum and maximum only.
+- Steps, exercise minutes, active energy, walking + running distance, cycling distance, swimming distance, resting energy, flights climbed, stand minutes and time in daylight are the day's sum. Resting and walking heart rate, walking speed, walking step length, walking asymmetry, double support time, heart rate recovery and cardio fitness are the day's average. Heart rate, heart rate variability, respiratory rate, blood glucose and physical effort are the average plus the minimum and maximum. Blood oxygen is the minimum and maximum only.
 - Workouts are the ones the note keeps. A workout counts on the day of its `start`, in its zone. A run from 23:40 to 00:20 counts wholly on the first day, so on that day and the next `vc_workout_minutes` and `vc_exercise_minutes` can disagree: exercise minutes come from HealthKit's statistics, which split at midnight. JSON and CSV keep every workout, each with its `source`, but the note drops copies of one workout saved by two sources. Two workouts from different sources are copies when both have `end` after `start` and their `[start, end)` intervals overlap for at least 50% of the shorter one's length. The exported `duration` plays no part in that test, so a workout with little active time still counts as a copy by its interval. The activity type isn't compared. Overlapping workouts form a group, and workouts from the same source never remove each other. One source stays per group: the one chosen in the app's Settings if it has a workout in the group. If not, a source with an Apple Watch workout in it (the device name contains `Watch`), or any source in the group when none has one. Among those, the source with the longest total `duration` (the only place `duration` is used, to rank the candidate sources), with ties going to the alphabetically first source. Groups are built within one start day, so two copies that start on either side of midnight both show, one in each day's note.
 - Weight, body fat percentage, lean body mass and body mass index are each the sample on that start day with the latest `end`.
 - Wrist temperature is the sample whose wake day it is (the day its `end` falls on, in that sample's zone) with the latest `end`.
@@ -205,7 +211,7 @@ Each sample has:
 - `value`: a number in the type's `unit`, or a category string (section 6).
 - `source`: the app or device name that wrote the sample.
 - `device`: always present, `null` when unknown.
-- `metadata`: an object of string to string. HealthKit values are saved as text.
+- `metadata`: an object of string to string. HealthKit values are saved as text. Physical effort samples may carry `HKPhysicalEffortEstimationType`: `1` (`activityLookup`) when Apple estimated the effort from an external standard such as a stationary bike, `2` (`deviceSensed`) when the Watch sensed it from movement. It is optional, and the number is kept as text, not decoded.
 - `workout`: only on `workouts` samples. An object with seven keys, always all present: `duration` in seconds, `activeEnergy` in joules, `distance` in metres, `heartRateAverage` and `heartRateMaximum` in `count/s`, `effortScore`, the user's effort rating, and `estimatedEffortScore`, Apple's estimate, both unitless (HealthKit's `appleEffortScore`; Fitness shows 1 to 10) and written as HealthKit gives them. When Health holds several ratings for a workout (a re-rating in Fitness keeps the old one), `effortScore` is the one HealthKit reports as most relevant; if HealthKit reports none as most relevant, it is the rating with the latest end date, and the larger sample UUID when the dates are equal. `estimatedEffortScore` comes from the default query only: among Apple's estimates, the one with the latest end date, and the larger sample UUID when the dates are equal. It is never taken from the most-relevant query. A key is `null` when HealthKit has no value for it. `duration` is never `null`.
 
 Samples are sorted by `start`, then `uuid`.
@@ -215,7 +221,7 @@ Samples are sorted by `start`, then `uuid`.
 The same samples as the JSON, in the same order, with the same timestamps.
 
 - The header is exactly `uuid,start,end,value,unit,source,device,metadata` in every folder except `workouts`. The `workouts` header appends seven columns, `uuid,start,end,value,unit,source,device,metadata,duration,activeEnergy,distance,heartRateAverage,heartRateMaximum,effortScore,estimatedEffortScore`, in the same units as the JSON `workout` field. An empty cell is `null`, and numbers use `.` as the decimal.
-- Existing workout files with stored workouts are rewritten once after the 0.6.1 upgrade, so they gain the two effort columns. The backfill does not target months with no stored workouts, so a legacy empty workout CSV from 0.6.0 may keep its 13-column header until it is rewritten. Either header is compatible with section 1, since the file has no rows.
+- Existing workout files with stored workouts are rewritten once, after the first Health sheet that asks about the effort scores is answered (in 0.6.1, or in 0.6.2 for someone who goes straight from 0.6.0), so they gain the two effort columns. The backfill does not target months with no stored workouts, so a legacy empty workout CSV from 0.6.0 may keep its 13-column header until it is rewritten. Either header is compatible with section 1, since the file has no rows.
 - RFC 4180 quoting, LF line endings, UTF-8 without a byte order mark, and `.` as the decimal.
 - `device` is empty when unknown. `metadata` is a JSON string with sorted keys.
 - A `source` or `device` that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a spreadsheet doesn't run it as a formula.
@@ -241,7 +247,7 @@ Any value a later iOS adds comes out as `unknown(<n>)`, with HealthKit's raw int
 
 ## 7. Unit differences between the files
 
-The JSON and CSV keep HealthKit's SI units. The note converts some of them.
+The JSON and CSV keep the units in the types table (section 2). The note converts some of them.
 
 - Exercise: seconds (`s`) in JSON and CSV, minutes in the note.
 - Active energy: joules (`J`) in JSON and CSV, kilocalories in the note (a whole number).
@@ -269,3 +275,4 @@ Changelog:
 - `1` (2026-11-07, app 0.3.12): first published version. It describes what the app has written since 0.3.11.
 - 2026-12-12, app 0.6.0: appending a column at the end of a CSV header is no longer breaking, and readers find CSV columns by header name. The `workouts` type is new, with a `workout` field in its JSON samples and five more CSV columns. The daily note gains `vc_workouts`, `vc_workout_minutes` and `vc_workout_kcal` and, after the frontmatter, a `## Workouts` list. The schema `Version` stays `1`.
 - 2026-12-14, app 0.6.1: each `workout` object gains `effortScore` and `estimatedEffortScore`, the `workouts` CSV gains the same two columns at the end, and the note's workout line can end with the effort. Existing workout files are rewritten once. The schema `Version` stays `1`.
+- 2026-12-14, app 0.6.2: the `physicalEffort` type is new, and the daily note gains `vc_physical_effort`, `vc_physical_effort_min` and `vc_physical_effort_max`. Someone who goes straight from 0.6.0 also gets the 0.6.1 changes, including the one-time workout rewrite. The schema `Version` stays `1`.

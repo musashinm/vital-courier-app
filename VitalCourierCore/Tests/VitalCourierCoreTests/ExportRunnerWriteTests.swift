@@ -783,6 +783,43 @@ import Testing
     #expect(destination.text(at: "Vital Courier/daily/2026-09-27.md")?.contains("vc_daylight_minutes: 30\n") == true)
   }
 
+  @Test func physicalEffortIsExportedInMETsWhileTheNoteShowsTheDaysRange() async throws {
+    let store = try LocalStore.inMemory()
+    let health = FakeHealthSource()
+    let resting = makeSample(
+      type: .physicalEffort, start: "2026-09-27T12:00:00Z", end: "2026-09-27T12:01:00Z", value: .quantity(1.2),
+      metadata: ["HKPhysicalEffortEstimationType": "2"])
+    let ride = makeSample(
+      type: .physicalEffort, start: "2026-09-27T20:00:00Z", end: "2026-09-27T20:01:00Z", value: .quantity(9.6))
+    await health.queue(HealthChanges(added: [resting, ride]), for: .physicalEffort)
+    // Not the raw samples' figures: the note has to show the statistic.
+    await health.setStatisticRange(
+      DailyStatistic(value: 3.44, minimum: 1, maximum: 13.46), for: .physicalEffort, day: day("2026-09-27"))
+    let destination = FakeDestination()
+    let formats = FormatSettings()
+    formats.selected = [.json, .csv, .markdown]
+
+    _ = await run(makeRunner(store: store, health: health, destination: destination, formats: formats))
+
+    let json = destination.text(at: "Vital Courier/json/physical-effort/2026-09.json")
+    #expect(json?.contains("\"value\":1.2}") == true)
+    #expect(json?.contains("\"value\":9.6}") == true)
+    #expect(json?.contains("\"unit\":\"kcal/(kg*hr)\"") == true)
+    #expect(json?.contains("\"HKPhysicalEffortEstimationType\":\"2\"") == true)
+    let csv = destination.text(at: "Vital Courier/csv/physical-effort/2026-09.csv")
+    let csvRows = (csv ?? "").split(separator: "\n").map(String.init)
+    let restingRow = csvRows.first { $0.hasPrefix(resting.uuid.uuidString + ",") }
+    let rideRow = csvRows.first { $0.hasPrefix(ride.uuid.uuidString + ",") }
+    #expect(csvRows.count == 3)
+    #expect(restingRow?.contains(",1.2,kcal/(kg*hr),") == true)
+    #expect(restingRow?.hasSuffix(",\"{\"\"HKPhysicalEffortEstimationType\"\":\"\"2\"\"}\"") == true)
+    #expect(rideRow?.contains(",9.6,kcal/(kg*hr),") == true)
+    #expect(rideRow?.hasSuffix(",{}") == true)
+    #expect(
+      destination.text(at: "Vital Courier/daily/2026-09-27.md")?.contains(
+        "vc_physical_effort: 3.4\nvc_physical_effort_min: 1.0\nvc_physical_effort_max: 13.5\n") == true)
+  }
+
   @Test func aBreathingDisturbancesNightAcrossAMonthEndKeepsItsRowInTheStartMonthAndItsKeyOnTheWakeDay() async throws {
     // 23:40 on Aug 31 to 07:10 on Sep 1 in Tokyo, which Sao Paulo (the export zone) sees as 11:40 to 19:10 on Aug 31 (Time in Daylight and Breathing Disturbances Spec, Edge cases and Testing).
     let store = try LocalStore.inMemory()

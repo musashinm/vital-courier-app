@@ -118,6 +118,13 @@ import VitalCourierCore
     #expect(variability.minimum == minimum)
     #expect(variability.maximum == maximum)
 
+    let effort = HealthKitSource.chosenQuantities(
+      for: HealthType.physicalEffort.statisticsAggregation!, sum: sum, average: average, minimum: minimum,
+      maximum: maximum)
+    #expect(effort.value == average)
+    #expect(effort.minimum == minimum)
+    #expect(effort.maximum == maximum)
+
     let restingHeartRate = HealthKitSource.chosenQuantities(
       for: HealthType.restingHeartRate.statisticsAggregation!, sum: sum, average: average, minimum: minimum,
       maximum: maximum)

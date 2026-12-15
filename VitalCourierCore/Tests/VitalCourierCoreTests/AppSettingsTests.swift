@@ -120,6 +120,7 @@ import Testing
         HealthType.cardioFitness, .walkingSpeed, .wristTemperature, .walkingStepLength, .walkingAsymmetry,
         .doubleSupportTime, .timeInDaylight, .breathingDisturbances, .bodyFatPercentage, .leanBodyMass,
         .bodyMassIndex, .cyclingDistance, .swimmingDistance, .heartRateRecovery, .workouts,
+        .physicalEffort,
       ].contains($0)
     }
     #expect(HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout) == knownIn042)
@@ -149,7 +150,7 @@ import Testing
       ![
         HealthType.walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .timeInDaylight, .breathingDisturbances,
         .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .cyclingDistance, .swimmingDistance, .heartRateRecovery,
-        .workouts,
+        .workouts, .physicalEffort,
       ].contains($0)
     }
     #expect(HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout) == knownIn043)
@@ -183,7 +184,7 @@ import Testing
     let knownIn044 = enabled.filter {
       ![
         HealthType.timeInDaylight, .breathingDisturbances, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex,
-        .cyclingDistance, .swimmingDistance, .heartRateRecovery, .workouts,
+        .cyclingDistance, .swimmingDistance, .heartRateRecovery, .workouts, .physicalEffort,
       ].contains($0)
     }
     #expect(observedAfter == knownIn044)
@@ -213,7 +214,7 @@ import Testing
     let knownIn045 = enabled.filter {
       ![
         HealthType.bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .cyclingDistance, .swimmingDistance,
-        .heartRateRecovery, .workouts,
+        .heartRateRecovery, .workouts, .physicalEffort,
       ]
       .contains($0)
     }
@@ -244,7 +245,7 @@ import Testing
     let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
     #expect(observedAfter.count == 27)
     let knownIn046 = enabled.filter {
-      ![HealthType.cyclingDistance, .swimmingDistance, .heartRateRecovery, .workouts].contains($0)
+      ![HealthType.cyclingDistance, .swimmingDistance, .heartRateRecovery, .workouts, .physicalEffort].contains($0)
     }
     #expect(observedAfter == knownIn046)
   }
@@ -272,8 +273,8 @@ import Testing
     settings.recordHealthTypesAskedAbout([.cyclingDistance, .swimmingDistance, .heartRateRecovery])
     let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
     #expect(observedAfter.count == 30)
-    // Workouts is added after 0.4.6 (the 0.5.0 test below holds the full set).
-    #expect(observedAfter == enabled.filter { $0 != .workouts })
+    // Workouts and physical effort are added after 0.4.6 (the 0.5.0 and 0.6.1 tests below hold the later sets).
+    #expect(observedAfter == enabled.filter { $0 != .workouts && $0 != .physicalEffort })
   }
 
   @Test func theFixedPreSettingListNeverGainsWorkouts() {
@@ -302,7 +303,61 @@ import Testing
     settings.recordHealthTypesAskedAbout([.workouts])
     let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
     #expect(observedAfter.count == 31)
+    // Physical effort is added after 0.6.1 (the 0.6.1 test below holds the full set).
+    #expect(observedAfter == enabled.filter { $0 != .physicalEffort })
+  }
+
+  @Test func aPersisted061AskedSetLeavesPhysicalEffortUnobservedUntilRecorded() throws {
+    // A 0.6.1 install persisted 31 types and answered the effort-score sheet (Physical Effort Spec, Release).
+    let storage = InMemoryStorage()
+    let settings = AppSettings(storage: storage)
+    storage.set(
+      try JSONEncoder().encode([
+        "steps", "exerciseMinutes", "activeEnergy", "walkingRunningDistance", "restingEnergy", "flightsClimbed",
+        "standMinutes", "timeInDaylight", "walkingSpeed", "walkingStepLength", "walkingAsymmetry",
+        "doubleSupportTime", "restingHeartRate", "walkingHeartRateAverage", "heartRate", "heartRateVariability",
+        "cardioFitness", "respiratoryRate", "breathingDisturbances", "bloodGlucose", "bloodOxygen", "sleep", "weight",
+        "bodyFatPercentage", "leanBodyMass", "bodyMassIndex", "wristTemperature", "cyclingDistance",
+        "swimmingDistance", "heartRateRecovery", "workouts",
+      ]), forKey: AppSettings.Key.healthTypesAskedAbout)
+    settings.workoutEffortTypesAskedAbout = true
+    let enabled = HealthType.enabledTypes(cycleTrackingEnabled: false)
+
+    let observedBefore = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
+    #expect(observedBefore.count == 31)
+    #expect(!observedBefore.contains(.physicalEffort))
+
+    settings.recordHealthTypesAskedAbout([.physicalEffort])
+    let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
+    #expect(observedAfter.count == 32)
     #expect(observedAfter == enabled)
+  }
+
+  @Test func aPersisted060InstallAnsweringThe062SheetObservesEveryTypeAndSetsTheEffortFlag() throws {
+    // 0.6.0 straight to 0.6.2: one sheet asks for the two effort scores and physical effort, and the app records every enabled type (Physical Effort Spec, Release).
+    let storage = InMemoryStorage()
+    let settings = AppSettings(storage: storage)
+    storage.set(
+      try JSONEncoder().encode([
+        "steps", "exerciseMinutes", "activeEnergy", "walkingRunningDistance", "restingEnergy", "flightsClimbed",
+        "standMinutes", "timeInDaylight", "walkingSpeed", "walkingStepLength", "walkingAsymmetry",
+        "doubleSupportTime", "restingHeartRate", "walkingHeartRateAverage", "heartRate", "heartRateVariability",
+        "cardioFitness", "respiratoryRate", "breathingDisturbances", "bloodGlucose", "bloodOxygen", "sleep", "weight",
+        "bodyFatPercentage", "leanBodyMass", "bodyMassIndex", "wristTemperature", "cyclingDistance",
+        "swimmingDistance", "heartRateRecovery", "workouts",
+      ]), forKey: AppSettings.Key.healthTypesAskedAbout)
+    let enabled = HealthType.enabledTypes(cycleTrackingEnabled: false)
+    #expect(!settings.workoutEffortTypesAskedAbout)
+    // Guards the seed: a malformed one would fall back to four types and still pass the assertions below.
+    let observedBefore = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
+    #expect(observedBefore == enabled.filter { $0 != .physicalEffort })
+    #expect(observedBefore.count == 31)
+
+    settings.recordHealthTypesAskedAbout(enabled)
+    let observedAfter = HealthType.observedTypes(enabled: enabled, askedAbout: settings.healthTypesAskedAbout)
+    #expect(observedAfter.count == 32)
+    #expect(observedAfter == enabled)
+    #expect(settings.workoutEffortTypesAskedAbout)
   }
 
   @Test func theFixedPreSettingListNeverGainsWalkingHeartRateAverage() {
@@ -370,6 +425,11 @@ import Testing
     #expect(!asked.contains(.cyclingDistance))
     #expect(!asked.contains(.swimmingDistance))
     #expect(!asked.contains(.heartRateRecovery))
+  }
+
+  @Test func theFixedPreSettingListNeverGainsPhysicalEffort() {
+    // Existing installs must see the Health sheet before physical effort is observed (Physical Effort Spec, Code touch points).
+    #expect(!AppSettings.typesAskedAboutBeforeThisSetting.contains(.physicalEffort))
   }
 
   @Test func concurrentRecordingsOfDifferentTypesAllSurvive() async {

@@ -17,6 +17,10 @@ public struct DailySummary: Equatable, Sendable {
   public var flightsClimbed: Double?
   /// Minutes.
   public var standMinutes: Double?
+  /// METs (`kcal/(kg*hr)`): the day's average, lowest and highest reading.
+  public var physicalEffortMETs: Double?
+  public var physicalEffortMETsMin: Double?
+  public var physicalEffortMETsMax: Double?
   /// Minutes: the day's sum.
   public var timeInDaylightMinutes: Double?
   /// Kilometres per hour: the day's average.
@@ -90,6 +94,9 @@ public struct DailySummary: Equatable, Sendable {
     restingEnergyKcal = values[.restingEnergy]?.value
     flightsClimbed = values[.flightsClimbed]?.value
     standMinutes = values[.standMinutes]?.value
+    physicalEffortMETs = values[.physicalEffort]?.value
+    physicalEffortMETsMin = values[.physicalEffort]?.minimum
+    physicalEffortMETsMax = values[.physicalEffort]?.maximum
     timeInDaylightMinutes = values[.timeInDaylight]?.value
     walkingSpeedKmh = values[.walkingSpeed]?.value
     walkingStepLengthCm = values[.walkingStepLength]?.value
@@ -174,6 +181,9 @@ public enum MarkdownWriter {
     "vc_resting_energy_kcal",
     "vc_flights_climbed",
     "vc_stand_minutes",
+    "vc_physical_effort",
+    "vc_physical_effort_min",
+    "vc_physical_effort_max",
     "vc_daylight_minutes",
     "vc_walking_speed_kmh",
     "vc_step_length_cm",
@@ -229,7 +239,7 @@ public enum MarkdownWriter {
     if let kilocalories = summary.restingEnergyKcal {
       lines.append("vc_resting_energy_kcal: \(noDecimals(kilocalories))")
     }
-    appendFlightsStandAndDaylightLines(for: summary, to: &lines)
+    appendFlightsStandEffortAndDaylightLines(for: summary, to: &lines)
     if let speed = summary.walkingSpeedKmh { lines.append("vc_walking_speed_kmh: \(oneDecimal(speed))") }
     appendMobilityLines(for: summary, to: &lines)
     if let bpm = summary.restingHeartRateBPM { lines.append("vc_resting_hr_bpm: \(oneDecimal(bpm))") }
@@ -285,11 +295,15 @@ public enum MarkdownWriter {
     if let percent = summary.doubleSupportPercent { lines.append("vc_double_support_pct: \(oneDecimal(percent))") }
   }
 
-  /// Flights climbed, stand minutes and time in daylight, right after resting energy. Kept out of `note(for:)` so its body stays within SwiftLint's length limit (Time in Daylight and Breathing Disturbances Spec, Code touch points).
-  private static func appendFlightsStandAndDaylightLines(for summary: DailySummary, to lines: inout [String]) {
+  /// Flights climbed, stand minutes, physical effort and time in daylight, right after resting energy. Kept out of `note(for:)` so its body stays within SwiftLint's length limit (Time in Daylight and Breathing Disturbances Spec and Physical Effort Spec, Code touch points).
+  private static func appendFlightsStandEffortAndDaylightLines(for summary: DailySummary, to lines: inout [String]) {
     // Truncated, not rounded, like steps: a half-climbed flight or a partial minute isn't counted.
     if let flights = summary.flightsClimbed { lines.append("vc_flights_climbed: \(Int(flights.rounded(.towardZero)))") }
     if let minutes = summary.standMinutes { lines.append("vc_stand_minutes: \(Int(minutes.rounded(.towardZero)))") }
+    // Each written on its own: a missing minimum or maximum never hides the average (Respiratory Rate Spec, Edge cases).
+    if let mets = summary.physicalEffortMETs { lines.append("vc_physical_effort: \(oneDecimal(mets))") }
+    if let mets = summary.physicalEffortMETsMin { lines.append("vc_physical_effort_min: \(oneDecimal(mets))") }
+    if let mets = summary.physicalEffortMETsMax { lines.append("vc_physical_effort_max: \(oneDecimal(mets))") }
     if let minutes = summary.timeInDaylightMinutes {
       lines.append("vc_daylight_minutes: \(Int(minutes.rounded(.towardZero)))")
     }

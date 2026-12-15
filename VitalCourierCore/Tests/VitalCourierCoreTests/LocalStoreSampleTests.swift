@@ -365,6 +365,14 @@ import Testing
     #expect(try dirtyDays(store, type: .cyclingDistance) == [day("2026-09-27"), day("2026-09-28")])
   }
 
+  @Test func addingAPhysicalEffortSampleAcrossMidnightDirtiesBothDays() throws {
+    let store = try LocalStore.inMemory()
+    let sample = makeSample(type: .physicalEffort, start: "2026-09-28T02:30:00Z", end: "2026-09-28T03:30:00Z")
+    try store.applyChanges(HealthChanges(added: [sample]), for: .physicalEffort, fallbackTimeZone: saoPaulo)
+
+    #expect(try dirtyDays(store, type: .physicalEffort) == [day("2026-09-27"), day("2026-09-28")])
+  }
+
   @Test func addingARestingEnergySampleAcrossMidnightDirtiesBothDays() throws {
     let store = try LocalStore.inMemory()
     let sample = makeSample(type: .restingEnergy, start: "2026-09-28T02:30:00Z", end: "2026-09-28T03:30:00Z")

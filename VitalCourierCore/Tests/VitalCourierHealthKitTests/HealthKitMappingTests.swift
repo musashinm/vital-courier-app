@@ -15,7 +15,7 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.sampleType(for: .restingHeartRate) == HKQuantityType(.restingHeartRate))
     #expect(HealthKitMapping.sampleType(for: .sleep) == HKCategoryType(.sleepAnalysis))
     #expect(HealthKitMapping.sampleType(for: .weight) == HKQuantityType(.bodyMass))
-    #expect(HealthKitMapping.readTypes.count == 39)
+    #expect(HealthKitMapping.readTypes.count == 40)
     #expect(HealthKitMapping.readTypes.contains(HKObjectType.workoutType()))
     #expect(HealthKitMapping.workoutDistanceReadTypes.count == 6)
     #expect(HealthKitMapping.workoutDistanceReadTypes.isSubset(of: HealthKitMapping.readTypes))
@@ -76,6 +76,13 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.stringMetadata(nil) == [:])
   }
 
+  @Test func theEffortEstimationTypeIsExportedAsItsRawNumber() {
+    let strings = HealthKitMapping.stringMetadata([
+      HKMetadataKeyPhysicalEffortEstimationType: NSNumber(value: HKPhysicalEffortEstimationType.deviceSensed.rawValue)
+    ])
+    #expect(strings[HKMetadataKeyPhysicalEffortEstimationType] == "2")
+  }
+
   @Test func onlyAValidTimeZoneKeyIsKept() {
     #expect(HealthKitMapping.timeZoneIdentifier(in: [HKMetadataKeyTimeZone: "Europe/Lisbon"]) == "Europe/Lisbon")
     #expect(HealthKitMapping.timeZoneIdentifier(in: [HKMetadataKeyTimeZone: "Mars/Base"]) == nil)
@@ -114,8 +121,8 @@ private func date(_ iso: String) -> Date {
   @Test func cycleTypesMapToTheirHealthKitTypes() {
     #expect(HealthKitMapping.sampleType(for: .menstrualFlow) == HKCategoryType(.menstrualFlow))
     #expect(HealthKitMapping.sampleType(for: .spotting) == HKCategoryType(.intermenstrualBleeding))
-    #expect(HealthKitMapping.readTypes.count == 39)
-    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 41)
+    #expect(HealthKitMapping.readTypes.count == 40)
+    #expect(HealthKitMapping.readTypes(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).count == 42)
     #expect(HealthKitMapping.storedUnit(for: .menstrualFlow) == nil)
     #expect(HealthKitMapping.statisticUnit(for: .spotting) == nil)
   }
@@ -223,6 +230,16 @@ private func date(_ iso: String) -> Date {
     #expect(HealthKitMapping.storedUnit(for: .standMinutes) == .second())
     #expect(HealthKitMapping.statisticUnit(for: .standMinutes) == .minute())
     #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.appleStandTime)))
+  }
+
+  @Test func physicalEffortMapsToItsHealthKitType() {
+    let kilocaloriesPerKilogramHour = HKUnit.kilocalorie()
+      .unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .hour()))
+    #expect(HealthKitMapping.sampleType(for: .physicalEffort) == HKQuantityType(.physicalEffort))
+    #expect(HealthKitMapping.storedUnit(for: .physicalEffort) == kilocaloriesPerKilogramHour)
+    #expect(HealthKitMapping.statisticUnit(for: .physicalEffort) == kilocaloriesPerKilogramHour)
+    #expect(HKQuantityType(.physicalEffort).is(compatibleWith: kilocaloriesPerKilogramHour))
+    #expect(HealthKitMapping.readTypes.contains(HKQuantityType(.physicalEffort)))
   }
 
   @Test func cardioFitnessMapsToItsHealthKitType() {
@@ -365,6 +382,23 @@ private func date(_ iso: String) -> Date {
       by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute()))
     let vo2Max = HKQuantity(unit: unit, doubleValue: 38.7)
     #expect(try HealthKitMapping.storedValue(vo2Max, for: .cardioFitness) == 38.7)
+  }
+
+  @Test func aMETsQuantityIsStoredAsIs() throws {
+    let unit = HKUnit.kilocalorie().unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .hour()))
+    #expect(try HealthKitMapping.storedValue(HKQuantity(unit: unit, doubleValue: 13.5), for: .physicalEffort) == 13.5)
+  }
+
+  @Test func aKilojoulePerKilogramHourEffortIsStoredInKilocalories() throws {
+    let unit = HKUnit.jouleUnit(with: .kilo).unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .hour()))
+    let stored = try HealthKitMapping.storedValue(HKQuantity(unit: unit, doubleValue: 4.184), for: .physicalEffort)
+    #expect(abs(stored - 1) < 0.000_1)
+  }
+
+  @Test func physicalEffortInAnIncompatibleUnitIsAnErrorNotACrash() {
+    #expect(throws: HealthKitMappingError.self) {
+      try HealthKitMapping.storedValue(HKQuantity(unit: .count(), doubleValue: 1), for: .physicalEffort)
+    }
   }
 
   @Test func oneMetrePerSecondReadsAsThreePointSixKilometresPerHour() throws {

@@ -134,6 +134,15 @@ import VitalCourierCore
     #expect(UIImage(systemName: HealthType.workouts.symbolName) != nil)
   }
 
+  @Test func physicalEffortHasItsOwnHomeRowNameAndSymbol() {
+    #expect(HealthType.physicalEffort.displayName == String(localized: "Physical effort"))
+    #expect(
+      String(localized: LocalizedStringResource("Physical effort", locale: Locale(identifier: "pt_BR")))
+        == "Esforço físico")
+    #expect(HealthType.physicalEffort.symbolName == "speedometer")
+    #expect(UIImage(systemName: HealthType.physicalEffort.symbolName) != nil)
+  }
+
   @Test func heartRateRecoverySharesTheHeartSymbol() {
     #expect(HealthType.heartRateRecovery.displayName == String(localized: "Cardio recovery"))
     #expect(

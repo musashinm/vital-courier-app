@@ -2445,6 +2445,16 @@
     "Pause the app in the debugger after it went to the background, paste the command, then continue." : {
       "shouldTranslate" : false
     },
+    "Physical effort" : {
+      "localizations" : {
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esforço físico"
+          }
+        }
+      }
+    },
     "Pick a folder" : {
       "localizations" : {
         "pt-BR" : {

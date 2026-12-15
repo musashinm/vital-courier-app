@@ -4,7 +4,8 @@ import GRDB
 public struct DailyValue: Equatable, Sendable {
   /// Steps: count. Exercise: minutes. Active energy: kilocalories. Walking + running distance: kilometres. Cycling
   /// distance: kilometres. Swimming distance: metres. Resting energy: kilocalories. Flights climbed: count. Stand
-  /// minutes: minutes. Time in daylight: minutes (the day's sum). Walking speed: km/h (the day's average). Walking step
+  /// minutes: minutes. Time in daylight: minutes (the day's sum). Physical effort: METs, kcal/(kg·hr) (the day's
+  /// average). Walking speed: km/h (the day's average). Walking step
   /// length: cm (the day's average). Walking asymmetry and double support time: 0–1 fractions (the day's average).
   /// Resting heart rate: beats per minute. Walking heart rate average: beats per minute. Heart rate: beats per minute
   /// (the day's average). Heart rate variability: milliseconds (the day's average). Heart rate recovery: beats per
@@ -19,7 +20,7 @@ public struct DailyValue: Equatable, Sendable {
   public var remHours: Double?
   /// Sleep only: the source the night's totals came from.
   public var source: String?
-  /// Heart rate, heart rate variability, respiratory rate, blood glucose and blood oxygen only: the day's lowest and highest reading, in the same unit as `value`.
+  /// Heart rate, heart rate variability, respiratory rate, blood glucose, blood oxygen and physical effort only: the day's lowest and highest reading, in the same unit as `value`.
   public var minimum: Double?
   public var maximum: Double?
 

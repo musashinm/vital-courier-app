@@ -20,6 +20,9 @@ import Testing
     summary.restingEnergyKcal = 1687.6
     summary.flightsClimbed = 7.9
     summary.standMinutes = 143.9
+    summary.physicalEffortMETs = 1.64
+    summary.physicalEffortMETsMin = 1
+    summary.physicalEffortMETsMax = 13.46
     summary.timeInDaylightMinutes = 37.9
     summary.walkingSpeedKmh = 4.64
     summary.walkingStepLengthCm = 72.4
@@ -67,6 +70,9 @@ import Testing
         vc_resting_energy_kcal: 1688
         vc_flights_climbed: 7
         vc_stand_minutes: 143
+        vc_physical_effort: 1.6
+        vc_physical_effort_min: 1.0
+        vc_physical_effort_max: 13.5
         vc_daylight_minutes: 37
         vc_walking_speed_kmh: 4.6
         vc_step_length_cm: 72
@@ -315,6 +321,45 @@ import Testing
     #expect(!note.contains("vc_cycling_km"))
     #expect(!note.contains("vc_swimming_m"))
     #expect(!note.contains("vc_hr_recovery_bpm"))
+  }
+
+  @Test func writesPhysicalEffortBetweenStandAndDaylightWithOneDecimal() {
+    let summary = DailySummary(
+      day: day("2026-09-27"),
+      values: [
+        .standMinutes: DailyValue(value: 143.9),
+        .physicalEffort: DailyValue(value: 1.64, minimum: 1, maximum: 13.46),
+        .timeInDaylight: DailyValue(value: 37.9),
+      ])
+    let expected =
+      "vc_stand_minutes: 143\nvc_physical_effort: 1.6\nvc_physical_effort_min: 1.0\n"
+      + "vc_physical_effort_max: 13.5\nvc_daylight_minutes: 37\n"
+    #expect(text(summary).contains(expected))
+  }
+
+  @Test func writesThePhysicalEffortAverageAloneWhenTheRangeIsMissing() {
+    let note = text(DailySummary(day: day("2026-09-27"), values: [.physicalEffort: DailyValue(value: 1.64)]))
+    #expect(note.contains("vc_physical_effort: 1.6\nvc_schema: 1\n"))
+    #expect(!note.contains("vc_physical_effort_min"))
+    #expect(!note.contains("vc_physical_effort_max"))
+  }
+
+  @Test func leavesOutThePhysicalEffortMinimumOnItsOwn() {
+    let note = text(
+      DailySummary(day: day("2026-09-27"), values: [.physicalEffort: DailyValue(value: 1.64, maximum: 13.46)]))
+    #expect(note.contains("vc_physical_effort: 1.6\nvc_physical_effort_max: 13.5\nvc_schema: 1\n"))
+  }
+
+  @Test func leavesOutThePhysicalEffortMaximumOnItsOwn() {
+    let note = text(
+      DailySummary(day: day("2026-09-27"), values: [.physicalEffort: DailyValue(value: 1.64, minimum: 1)]))
+    #expect(note.contains("vc_physical_effort: 1.6\nvc_physical_effort_min: 1.0\nvc_schema: 1\n"))
+  }
+
+  @Test func leavesOutPhysicalEffortWhenThereIsNone() {
+    var summary = DailySummary(day: day("2026-09-27"))
+    summary.standMinutes = 100
+    #expect(!text(summary).contains("vc_physical_effort"))
   }
 
   @Test func writesBodyFatWithoutWeight() {
