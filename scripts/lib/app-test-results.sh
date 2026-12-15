@@ -29,9 +29,11 @@ print_test_failures() {
     # skips, known issues and attachments are skipped with everything under them, and the
     # nodes that only describe an issue are never printed. The summary keeps only the first
     # issue of each test, so it is the fallback.
-    failure_lines=$(xcrun xcresulttool get test-results test-details --test-id "$failing_test_identifier" \
-      --path "$result_bundle_path" --compact |
-      jq -r 'def issue_lines:
+    failure_lines=
+    if test_details_json=$(xcrun xcresulttool get test-results test-details --test-id "$failing_test_identifier" \
+      --path "$result_bundle_path" --compact); then
+      failure_lines=$(printf '%s\n' "$test_details_json" |
+        jq -r 'def issue_lines:
           if (.nodeType | IN("Runtime Warning", "Skip Message", "Expected Failure", "Attachment")) then empty
           else
             (select((.nodeType | IN("Source Code Reference", "Expression", "Test Value")) | not)
@@ -41,6 +43,7 @@ print_test_failures() {
             ((.children // [])[] | issue_lines)
           end;
         (.testRuns // [])[] | issue_lines') || failure_lines=
+    fi
     if [ -n "$failure_lines" ]; then
       printf '%s\n' "$failure_lines" >&2
     else
@@ -59,11 +62,11 @@ run_test_pass() {
   shift
   if ! mkdir -p "$test_results_path"; then
     echo "Could not create $test_results_path" >&2
-    return "$test_pass_status"
+    return 1
   fi
   if ! test_pass_folder=$(mktemp -d "$test_results_path/$test_pass_label-$(date +%Y%m%d-%H%M%S)-XXXXXX"); then
     echo "Could not create a result folder in $test_results_path" >&2
-    return "$test_pass_status"
+    return 1
   fi
   test_pass_bundle_path="$test_pass_folder/$test_pass_label.xcresult"
   if xcodebuild test -project VitalCourier.xcodeproj -scheme VitalCourier \

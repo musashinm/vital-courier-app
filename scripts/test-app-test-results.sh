@@ -47,7 +47,8 @@ exit "$stub_status"
 STUB
 
 # xcrun stub: answers "xcresulttool get test-results summary|test-details" from the bundle's
-# summary.json and details/<identifier with / as _>.json. STUB_XCRUN_STATUS makes it fail.
+# summary.json and details/<identifier with / as _>.json. STUB_XCRUN_STATUS makes it fail, and
+# STUB_DETAILS_STATUS makes test-details exit with that status after printing its JSON.
 cat >"$stub_folder/xcrun" <<'STUB'
 #!/bin/sh
 if [ "${STUB_XCRUN_STATUS:-0}" -ne 0 ]; then
@@ -67,7 +68,10 @@ while [ "$#" -gt 0 ]; do
 done
 case $stub_report in
   summary) cat "$stub_bundle_path/summary.json" ;;
-  test-details) cat "$stub_bundle_path/details/$(printf '%s' "$stub_test_identifier" | tr / _).json" 2>/dev/null ;;
+  test-details)
+    cat "$stub_bundle_path/details/$(printf '%s' "$stub_test_identifier" | tr / _).json" 2>/dev/null
+    exit "${STUB_DETAILS_STATUS:-0}"
+    ;;
   *) exit 64 ;;
 esac
 STUB
@@ -80,7 +84,15 @@ if [ -n "${STUB_FROZEN_DATE:-}" ]; then
 fi
 exec /bin/date "$@"
 STUB
-chmod +x "$stub_folder/xcodebuild" "$stub_folder/xcrun" "$stub_folder/date"
+# mktemp stub: fails when STUB_MKTEMP_FAILS is set.
+cat >"$stub_folder/mktemp" <<'STUB'
+#!/bin/sh
+if [ -n "${STUB_MKTEMP_FAILS:-}" ]; then
+  exit 1
+fi
+exec /usr/bin/mktemp "$@"
+STUB
+chmod +x "$stub_folder/xcodebuild" "$stub_folder/xcrun" "$stub_folder/date" "$stub_folder/mktemp"
 
 # Trimmed from a real Xcode 27.3 bundle: the summary keeps only the first issue of each test.
 cat >"$fixtures_folder/failures/summary.json" <<'JSON'
@@ -96,7 +108,8 @@ cat >"$fixtures_folder/failures/details/AppLinksTests_privacyPolicyOpensThePageI
 {"nodeType":"Source Code Reference","name":"AppLinksTests.privacyPolicyOpensThePageInTheAppLanguage()","sourceLocation":{"filePath":"/repo/AppTests/AppLinksTests.swift","lineNumber":8}}]},
 {"nodeType":"Test Case Run","name":"Expectation failed: portuguese","sourceLocation":{"filePath":"/repo/AppTests/AppLinksTests.swift","lineNumber":9},"children":[
 {"nodeType":"Source Code Reference","name":"AppLinksTests.privacyPolicyOpensThePageInTheAppLanguage()","sourceLocation":{"filePath":"/repo/AppTests/AppLinksTests.swift","lineNumber":9}}]},
-{"nodeType":"Runtime Warning","name":"a runtime warning","sourceLocation":{"filePath":"/repo/AppTests/AppLinksTests.swift","lineNumber":10}},
+{"nodeType":"Runtime Warning","name":"a runtime warning","sourceLocation":{"filePath":"/repo/AppTests/AppLinksTests.swift","lineNumber":10},"children":[
+{"nodeType":"Failure Message","name":"a failure inside a runtime warning","sourceLocation":{"filePath":"/repo/AppTests/AppLinksTests.swift","lineNumber":10}}]},
 {"nodeType":"Expected Failure","name":"a known issue","sourceLocation":{"filePath":"/repo/AppTests/AppLinksTests.swift","lineNumber":11},"children":[
 {"nodeType":"Failure Message","name":"a failure inside a known issue","sourceLocation":{"filePath":"/repo/AppTests/AppLinksTests.swift","lineNumber":11}}]},
 {"nodeType":"Skip Message","name":"a skip message","sourceLocation":{"filePath":"/repo/AppTests/AppLinksTests.swift","lineNumber":13},"children":[
@@ -114,7 +127,8 @@ call_log="$work_folder/calls.txt"
 # Runs run_app_tests the way verify.sh does, with the stubs first on PATH:
 # run_case <name> <expected status> <expected output line...>, with STUB_* set by set_stubs,
 # expected_calls set to the xcodebuild passes in order ("priming full") and forbidden_texts to
-# space-separated words that must not be printed.
+# space-separated words that must not be printed. A non-empty inherited_pass_status is set as
+# test_pass_status before the run, like a value left over in the calling shell.
 run_case() {
   case_name=$1
   expected_status=$2
@@ -124,7 +138,14 @@ run_case() {
   (
     PATH="$stub_folder:$PATH" STUB_FIXTURES="$fixtures_folder" STUB_CALL_LOG="$call_log"
     export PATH STUB_FIXTURES STUB_CALL_LOG
-    run_app_tests
+    if [ -n "$inherited_pass_status" ]; then
+      test_pass_status=$inherited_pass_status
+    fi
+    # Like verify.sh's run_step, call it from a condition, where set -e is off, and print where
+    # control lands so a shell that aborts inside the helper is caught.
+    run_app_tests || run_app_tests_status=$?
+    echo "run_app_tests returned ${run_app_tests_status:-0}"
+    exit "${run_app_tests_status:-0}"
   ) >"$case_output" 2>&1 || case_status=$?
   case_problems=
   if [ "$case_status" -ne "$expected_status" ]; then
@@ -176,6 +197,9 @@ set_stubs() {
   export STUB_PRIMING_STATUS STUB_FULL_STATUS STUB_BUNDLE STUB_XCRUN_STATUS
   expected_calls=$5
   forbidden_texts=
+  inherited_pass_status=
+  STUB_DETAILS_STATUS=0 STUB_MKTEMP_FAILS=
+  export STUB_DETAILS_STATUS STUB_MKTEMP_FAILS
 }
 
 destination=stub
@@ -187,6 +211,12 @@ mkdir "$test_results_path/app-tests-20260101-000000-older/app-tests.xcresult"
 set_stubs 0 0 failures 0 "priming full"
 run_case "both passes succeed" 0
 check_count "a passing run deletes its bundles and keeps older ones" "$(kept_bundle_count)" 1
+if [ -d "$test_results_path/app-tests-20260101-000000-older/app-tests.xcresult" ]; then
+  echo "ok   the older bundle is the one that survived"
+else
+  echo "FAIL the older bundle is the one that survived: it was deleted"
+  failed_case_count=$((failed_case_count + 1))
+fi
 
 set_stubs 0 65 failures 0 "priming full"
 forbidden_texts="warning known skip attachment expression value AppLinksTests.privacyPolicyOpensThePageInTheAppLanguage()"
@@ -235,6 +265,13 @@ run_case "the summary isn't JSON; xcodebuild's status stays" 65
 grep -q '^Could not parse the test summary' "$case_output" ||
   { echo "FAIL the unparsable-summary message"; failed_case_count=$((failed_case_count + 1)); }
 
+set_stubs 65 0 failures 0 "priming"
+STUB_DETAILS_STATUS=70
+forbidden_texts="portuguese"
+run_case "xcresulttool fails after printing details; the summary text is used" 65 \
+  "Expectation failed: english" \
+  "Expectation failed: Bool(false)"
+
 set_stubs 0 65 failures 0 ""
 (
   PATH="$stub_folder:$PATH" STUB_FIXTURES="$fixtures_folder" STUB_CALL_LOG="$call_log"
@@ -249,7 +286,23 @@ check_count "two passes in the same second get separate folders" \
 : >"$work_folder/not-a-folder"
 test_results_path="$work_folder/not-a-folder/TestResults"
 set_stubs 0 0 failures 0 ""
-run_case "the results folder can't be created" 1 "Could not create $test_results_path"
+run_case "the results folder can't be created" 1 "Could not create $test_results_path" \
+  "run_app_tests returned 1"
+set_stubs 0 0 failures 0 ""
+inherited_pass_status=0
+run_case "the results folder can't be created, with a status of 0 left over" 1 \
+  "Could not create $test_results_path" "run_app_tests returned 1"
+
+test_results_path="$work_folder/TestResults"
+set_stubs 0 0 failures 0 ""
+STUB_MKTEMP_FAILS=1
+run_case "the result folder can't be created" 1 "Could not create a result folder in $test_results_path" \
+  "run_app_tests returned 1"
+set_stubs 0 0 failures 0 ""
+STUB_MKTEMP_FAILS=1
+inherited_pass_status=0
+run_case "the result folder can't be created, with a status of 0 left over" 1 \
+  "Could not create a result folder in $test_results_path" "run_app_tests returned 1"
 
 if [ "$failed_case_count" -ne 0 ]; then
   echo "$failed_case_count check(s) failed" >&2
