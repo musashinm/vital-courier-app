@@ -3,8 +3,8 @@
 
 let pendingIdentifiersByCategory: [HealthCategory: [String]] = [
   .activity: [
-    "appleMoveTime", "physicalEffort", "workoutEffortScore",
-    "estimatedWorkoutEffortScore", "runningSpeed",
+    "appleMoveTime", "physicalEffort",
+    "runningSpeed",
     "runningPower", "cyclingSpeed", "cyclingPower", "cyclingCadence",
     "cyclingFunctionalThresholdPower", "swimmingStrokeCount", "underwaterDepth",
     "distanceWheelchair", "pushCount", "distanceDownhillSnowSports", "distanceCrossCountrySkiing",

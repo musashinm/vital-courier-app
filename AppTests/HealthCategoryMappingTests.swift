@@ -68,10 +68,10 @@ import VitalCourierCore
 
   @Test func pendingFixtureMapsEveryIdentifierOnce() {
     let allIdentifiers = pendingIdentifiersByCategory.values.flatMap { $0 }
-    #expect(allIdentifiers.count == 161)
-    #expect(Set(allIdentifiers).count == 161)
+    #expect(allIdentifiers.count == 159)
+    #expect(Set(allIdentifiers).count == 159)
     let expectedCounts: [HealthCategory: Int] = [
-      .activity: 23, .bodyMeasurements: 4, .cycleTracking: 15, .hearing: 6, .heart: 12, .mentalWellbeing: 2,
+      .activity: 21, .bodyMeasurements: 4, .cycleTracking: 15, .hearing: 6, .heart: 12, .mentalWellbeing: 2,
       .mobility: 8, .nutrition: 39, .respiratory: 4, .sleep: 0, .symptoms: 39, .vitals: 1, .otherData: 8,
     ]
     for category in HealthCategory.allCases {
@@ -84,7 +84,8 @@ import VitalCourierCore
       "appleStandTime", "vo2Max", "walkingSpeed", "appleSleepingWristTemperature",
       "walkingStepLength", "walkingAsymmetryPercentage", "walkingDoubleSupportPercentage", "timeInDaylight",
       "appleSleepingBreathingDisturbances", "bodyFatPercentage", "leanBodyMass", "bodyMassIndex",
-      "distanceCycling", "distanceSwimming", "heartRateRecoveryOneMinute", "workout",
+      "distanceCycling", "distanceSwimming", "heartRateRecoveryOneMinute", "workout", "workoutEffortScore",
+      "estimatedWorkoutEffortScore",
     ]
     #expect(Set(allIdentifiers).isDisjoint(with: currentIdentifiers))
   }
