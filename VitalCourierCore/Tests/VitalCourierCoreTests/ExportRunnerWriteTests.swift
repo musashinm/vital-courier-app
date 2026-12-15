@@ -807,8 +807,14 @@ import Testing
     #expect(json?.contains("\"unit\":\"kcal/(kg*hr)\"") == true)
     #expect(json?.contains("\"HKPhysicalEffortEstimationType\":\"2\"") == true)
     let csv = destination.text(at: "Vital Courier/csv/physical-effort/2026-09.csv")
-    #expect(csv?.contains(",1.2,kcal/(kg*hr),") == true)
-    #expect(csv?.contains("\"{\"\"HKPhysicalEffortEstimationType\"\":\"\"2\"\"}\"") == true)
+    let csvRows = (csv ?? "").split(separator: "\n").map(String.init)
+    let restingRow = csvRows.first { $0.hasPrefix(resting.uuid.uuidString + ",") }
+    let rideRow = csvRows.first { $0.hasPrefix(ride.uuid.uuidString + ",") }
+    #expect(csvRows.count == 3)
+    #expect(restingRow?.contains(",1.2,kcal/(kg*hr),") == true)
+    #expect(restingRow?.hasSuffix(",\"{\"\"HKPhysicalEffortEstimationType\"\":\"\"2\"\"}\"") == true)
+    #expect(rideRow?.contains(",9.6,kcal/(kg*hr),") == true)
+    #expect(rideRow?.hasSuffix(",{}") == true)
     #expect(
       destination.text(at: "Vital Courier/daily/2026-09-27.md")?.contains(
         "vc_physical_effort: 3.4\nvc_physical_effort_min: 1.0\nvc_physical_effort_max: 13.5\n") == true)
