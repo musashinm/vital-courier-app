@@ -127,6 +127,13 @@ import VitalCourierCore
     }
   }
 
+  @Test func workoutsHaveTheirOwnHomeRowNameAndSymbol() {
+    #expect(HealthType.workouts.displayName == String(localized: "Workouts"))
+    #expect(String(localized: LocalizedStringResource("Workouts", locale: Locale(identifier: "pt_BR"))) == "Exercícios")
+    #expect(HealthType.workouts.symbolName == "figure.mixed.cardio")
+    #expect(UIImage(systemName: HealthType.workouts.symbolName) != nil)
+  }
+
   @Test func physicalEffortHasItsOwnHomeRowNameAndSymbol() {
     #expect(HealthType.physicalEffort.displayName == String(localized: "Physical effort"))
     #expect(
@@ -134,13 +141,6 @@ import VitalCourierCore
         == "Esforço físico")
     #expect(HealthType.physicalEffort.symbolName == "speedometer")
     #expect(UIImage(systemName: HealthType.physicalEffort.symbolName) != nil)
-  }
-
-  @Test func workoutsHaveTheirOwnHomeRowNameAndSymbol() {
-    #expect(HealthType.workouts.displayName == String(localized: "Workouts"))
-    #expect(String(localized: LocalizedStringResource("Workouts", locale: Locale(identifier: "pt_BR"))) == "Exercícios")
-    #expect(HealthType.workouts.symbolName == "figure.mixed.cardio")
-    #expect(UIImage(systemName: HealthType.workouts.symbolName) != nil)
   }
 
   @Test func heartRateRecoverySharesTheHeartSymbol() {

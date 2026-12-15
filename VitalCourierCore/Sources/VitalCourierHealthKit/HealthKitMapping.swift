@@ -65,7 +65,7 @@ public enum HealthKitMapping {
     readTypes(for: HealthType.baseTypes)
   }
 
-  // The SI unit samples are stored in (`HealthType.siUnit`). Categories have none.
+  // The export unit samples are stored in (`HealthType.siUnit`). Categories have none.
   // swiftlint:disable:next cyclomatic_complexity - one case per stored unit
   public static func storedUnit(for type: HealthType) -> HKUnit? {
     switch type {

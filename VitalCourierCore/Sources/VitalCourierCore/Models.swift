@@ -117,7 +117,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     }
   }
 
-  /// SI unit written to the JSON `unit` field. Sample values are stored in this unit.
+  /// Export unit written to the JSON `unit` field (see SCHEMA.md). Sample values are stored in this unit.
   public var siUnit: String {
     switch self {
     case .steps, .flightsClimbed, .breathingDisturbances, .bodyMassIndex: "count"
