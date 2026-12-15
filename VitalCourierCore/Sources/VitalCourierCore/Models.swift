@@ -11,6 +11,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   case restingEnergy
   case flightsClimbed
   case standMinutes
+  case physicalEffort
   case timeInDaylight
   case walkingSpeed
   case walkingStepLength
@@ -42,8 +43,9 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
       .workouts:
       false
     case .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
-      .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
-      .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
+      .restingEnergy, .flightsClimbed, .standMinutes, .physicalEffort, .timeInDaylight, .walkingSpeed,
+      .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage,
+      .heartRate,
       .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .breathingDisturbances,
       .bloodOxygen, .sleep, .wristTemperature:
       true
@@ -53,8 +55,8 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
   /// The types every install exports.
   public static let baseTypes: [HealthType] = [
     .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance, .workouts,
-    .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
-    .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
+    .restingEnergy, .flightsClimbed, .standMinutes, .physicalEffort, .timeInDaylight, .walkingSpeed,
+    .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
     .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .breathingDisturbances, .bloodGlucose,
     .bloodOxygen, .sleep, .weight, .bodyFatPercentage, .leanBodyMass,
     .bodyMassIndex, .wristTemperature,
@@ -88,6 +90,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .restingEnergy: "resting-energy"
     case .flightsClimbed: "flights-climbed"
     case .standMinutes: "stand-minutes"
+    case .physicalEffort: "physical-effort"
     case .timeInDaylight: "time-in-daylight"
     case .walkingSpeed: "walking-speed"
     case .walkingStepLength: "walking-step-length"
@@ -123,6 +126,7 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .walkingRunningDistance, .cyclingDistance, .swimmingDistance, .walkingStepLength: "m"
     case .walkingSpeed: "m/s"
     case .cardioFitness: "ml/(kg*min)"
+    case .physicalEffort: "kcal/(kg*hr)"
     case .wristTemperature: "degC"
     case .restingHeartRate, .walkingHeartRateAverage, .heartRate, .heartRateRecovery, .respiratoryRate: "count/s"
     case .bloodGlucose: "g/L"
@@ -141,7 +145,8 @@ public enum HealthType: String, CaseIterable, Sendable, Codable {
     case .walkingSpeed, .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate,
       .walkingHeartRateAverage, .heartRateRecovery, .cardioFitness:
       .average
-    case .heartRate, .heartRateVariability, .respiratoryRate, .bloodGlucose, .bloodOxygen: .averageMinMax
+    case .heartRate, .heartRateVariability, .respiratoryRate, .bloodGlucose, .bloodOxygen, .physicalEffort:
+      .averageMinMax
     case .sleep, .weight, .bodyFatPercentage, .leanBodyMass, .bodyMassIndex, .wristTemperature,
       .breathingDisturbances, .menstrualFlow, .spotting, .workouts:
       nil

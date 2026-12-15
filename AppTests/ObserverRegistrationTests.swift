@@ -6,9 +6,10 @@ import VitalCourierHealthKit
 @testable import VitalCourier
 
 @Suite @MainActor struct ObserverRegistrationTests {
-  @Test func heartRateEnergyWalkingAndCyclingDistanceWakeTheAppAtMostHourlyAndEveryOtherTypeImmediately() {
+  @Test func heartRateEnergyDistanceAndPhysicalEffortWakeTheAppAtMostHourlyAndEveryOtherTypeImmediately() {
     let hourly: Set<HealthType> = [
       .heartRate, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .restingEnergy,
+      .physicalEffort,
     ]
     for type in HealthType.allCases {
       let expected: HKUpdateFrequency = hourly.contains(type) ? .hourly : .immediate
@@ -21,7 +22,7 @@ import VitalCourierHealthKit
       \.sampleType)
     let on = ObserverRegistration.descriptors(for: HealthType.enabledTypes(cycleTrackingEnabled: true)).map(
       \.sampleType)
-    #expect(off.count == 31)
+    #expect(off.count == 32)
     #expect(off.contains(HKObjectType.workoutType()))
     #expect(off.allSatisfy { !HealthKitMapping.workoutDistanceReadTypes.contains($0) })
     #expect(off.contains(HKQuantityType(.appleExerciseTime)))
@@ -50,8 +51,9 @@ import VitalCourierHealthKit
     #expect(off.contains(HKQuantityType(.distanceCycling)))
     #expect(off.contains(HKQuantityType(.distanceSwimming)))
     #expect(off.contains(HKQuantityType(.heartRateRecoveryOneMinute)))
+    #expect(off.contains(HKQuantityType(.physicalEffort)))
     #expect(!off.contains(HKCategoryType(.menstrualFlow)))
-    #expect(on.count == 33)
+    #expect(on.count == 34)
     #expect(on.contains(HKCategoryType(.menstrualFlow)))
     #expect(on.contains(HKCategoryType(.intermenstrualBleeding)))
   }

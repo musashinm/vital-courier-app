@@ -14,6 +14,7 @@ import Testing
     #expect(HealthType.restingEnergy.statisticsAggregation == .sum)
     #expect(HealthType.flightsClimbed.statisticsAggregation == .sum)
     #expect(HealthType.standMinutes.statisticsAggregation == .sum)
+    #expect(HealthType.physicalEffort.statisticsAggregation == .averageMinMax)
     #expect(HealthType.timeInDaylight.statisticsAggregation == .sum)
     #expect(HealthType.walkingSpeed.statisticsAggregation == .average)
     #expect(HealthType.walkingStepLength.statisticsAggregation == .average)
@@ -44,13 +45,14 @@ import Testing
     #expect(HealthType.walkingHeartRateAverage.siUnit == "count/s")
   }
 
-  @Test func exactlyTheTwentyThreeStatisticsTypesUseTheStatisticsQuery() {
+  @Test func exactlyTheTwentyFourStatisticsTypesUseTheStatisticsQuery() {
     #expect(
       HealthType.allCases.filter(\.usesStatisticsQuery) == [
         .steps, .exerciseMinutes, .activeEnergy, .walkingRunningDistance, .cyclingDistance, .swimmingDistance,
-        .restingEnergy, .flightsClimbed, .standMinutes, .timeInDaylight, .walkingSpeed, .walkingStepLength,
-        .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage, .heartRate,
-        .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .bloodGlucose, .bloodOxygen,
+        .restingEnergy, .flightsClimbed, .standMinutes, .physicalEffort, .timeInDaylight, .walkingSpeed,
+        .walkingStepLength, .walkingAsymmetry, .doubleSupportTime, .restingHeartRate, .walkingHeartRateAverage,
+        .heartRate, .heartRateVariability, .heartRateRecovery, .cardioFitness, .respiratoryRate, .bloodGlucose,
+        .bloodOxygen,
       ])
   }
 
@@ -89,6 +91,12 @@ import Testing
   @Test func standMinutesIsStoredInSeconds() {
     #expect(HealthType.standMinutes.folderName == "stand-minutes")
     #expect(HealthType.standMinutes.siUnit == "s")
+  }
+
+  @Test func physicalEffortIsStoredInMETsAndWarnsWhenSilent() {
+    #expect(HealthType.physicalEffort.folderName == "physical-effort")
+    #expect(HealthType.physicalEffort.siUnit == "kcal/(kg*hr)")
+    #expect(HealthType.physicalEffort.warnsWhenSilent)
   }
 
   @Test func timeInDaylightIsStoredInSeconds() {

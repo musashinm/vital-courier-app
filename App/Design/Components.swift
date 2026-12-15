@@ -170,6 +170,7 @@ extension HealthType {
     case .restingEnergy: String(localized: "Resting energy")
     case .flightsClimbed: String(localized: "Flights climbed")
     case .standMinutes: String(localized: "Stand minutes")
+    case .physicalEffort: String(localized: "Physical effort")
     case .timeInDaylight: String(localized: "Time in daylight")
     case .walkingSpeed: String(localized: "Walking speed")
     case .walkingStepLength: String(localized: "Walking step length")
@@ -208,6 +209,7 @@ extension HealthType {
     case .restingEnergy: "flame.fill"
     case .flightsClimbed: "figure.stairs"
     case .standMinutes: "figure.stand"
+    case .physicalEffort: "speedometer"
     case .timeInDaylight: "sun.max.fill"
     case .walkingSpeed: "figure.walk.motion"
     case .walkingStepLength: "figure.walk.motion"

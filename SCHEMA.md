@@ -50,7 +50,7 @@ Only the formats you turned on are written. Turning one off deletes nothing.
 - A JSON or CSV sample goes in the month of its `start`, in that sample's zone.
 - Weight, body fat percentage, lean body mass, body mass index, workouts, menstrual flow and spotting count on the day of the sample's `start`, in that sample's zone.
 - Sleep, wrist temperature and breathing disturbances belong to the wake day: for sleep, the day the last asleep sample of the night ends; for wrist temperature and breathing disturbances, the day their sample ends; all in that sample's zone.
-- Twenty-three types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, cycling distance, swimming distance, resting energy, flights climbed, stand minutes, time in daylight, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, heart rate recovery, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
+- Twenty-four types come from HealthKit's daily statistics instead: steps, exercise minutes, active energy, walking + running distance, cycling distance, swimming distance, resting energy, flights climbed, stand minutes, physical effort, time in daylight, walking speed, walking step length, walking asymmetry, double support time, resting heart rate, walking heart rate average, heart rate, heart rate variability, heart rate recovery, cardio fitness (VO2 max), respiratory rate, blood glucose and blood oxygen. They cover local midnight to midnight in the phone's zone at export time.
 
 ### Types
 
@@ -68,6 +68,7 @@ One row per type. The `type` column is the JSON `type` field, `folder` is the fo
 | `restingEnergy` | `resting-energy` | `J` |
 | `flightsClimbed` | `flights-climbed` | `count` |
 | `standMinutes` | `stand-minutes` | `s` |
+| `physicalEffort` | `physical-effort` | `kcal/(kg*hr)` |
 | `timeInDaylight` | `time-in-daylight` | `s` |
 | `walkingSpeed` | `walking-speed` | `m/s` |
 | `walkingStepLength` | `walking-step-length` | `m` |
@@ -241,7 +242,7 @@ Any value a later iOS adds comes out as `unknown(<n>)`, with HealthKit's raw int
 
 ## 7. Unit differences between the files
 
-The JSON and CSV keep HealthKit's SI units. The note converts some of them.
+The JSON and CSV keep the units in the types table (section 2). The note converts some of them.
 
 - Exercise: seconds (`s`) in JSON and CSV, minutes in the note.
 - Active energy: joules (`J`) in JSON and CSV, kilocalories in the note (a whole number).
