@@ -65,6 +65,6 @@ jobs:
         if: failure()
         with:
           name: xcresult
-          path: build/DerivedData/Logs/Test/*.xcresult
+          path: build/TestResults/
           if-no-files-found: ignore
           retention-days: 7

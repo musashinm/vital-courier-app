@@ -7,7 +7,7 @@ allowed-tools:
   - Bash(xcrun simctl list devices available)
 ---
 
-Run `scripts/verify.sh` from the repo root. It runs these eight steps in order and stops at the first failure:
+Run `scripts/verify.sh` from the repo root. It runs these nine steps in order and stops at the first failure:
 
 1. Format
 2. Lint
@@ -17,7 +17,8 @@ Run `scripts/verify.sh` from the repo root. It runs these eight steps in order a
 6. App tests
 7. Translations
 8. Migrations
+9. Script tests (the app tests step's helper, with stubs, no simulator)
 
 If the iPhone 18 Pro destination doesn't exist, run `xcrun simctl list devices available`, pick an available iPhone, rerun with `VERIFY_DESTINATION='platform=iOS Simulator,name=<device>' scripts/verify.sh`, and say which one you used.
 
-Report each step as passed or failed, with its time. For a failure, quote the first error lines verbatim (file:line and message) and don't paraphrase them. Don't claim success for a step you didn't run.
+Report each step as passed or failed, with its time. For a failure, quote the first error lines verbatim (file:line and message) and don't paraphrase them. When the app tests fail, the script prints each failing test after a `---` line, with the file:line and message of each issue that has a source location; when none of a test's issues has one, it prints that test's first message alone. Then `Result bundle kept at build/TestResults/…`, which holds every issue. When it fails before any test ran, it prints `No test failures in the result bundle` or `No result bundle was written` instead, after the compiler or xcodebuild error. Quote those lines and the bundle path. Don't claim success for a step you didn't run.
