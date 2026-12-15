@@ -138,6 +138,8 @@ run_case() {
   (
     PATH="$stub_folder:$PATH" STUB_FIXTURES="$fixtures_folder" STUB_CALL_LOG="$call_log"
     export PATH STUB_FIXTURES STUB_CALL_LOG
+    unset test_pass_status
+    run_app_tests_status=0
     if [ -n "$inherited_pass_status" ]; then
       test_pass_status=$inherited_pass_status
     fi
