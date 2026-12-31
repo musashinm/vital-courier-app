@@ -37,13 +37,13 @@ jobs:
         timeout-minutes: 10
         run: |
           xcrun simctl list runtimes
-          simulator_udid=$(xcrun simctl list devices available --json | jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-0"][]? | select(.name == "iPhone 18 Pro") | .udid' | head -n 1)
+          simulator_udid=$(xcrun simctl list devices available --json | jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-2"][]? | select(.name == "iPhone 18 Pro") | .udid' | head -n 1)
           if [ -z "$simulator_udid" ]; then
-            echo "No available iPhone 18 Pro on iOS 27.0" >&2
+            echo "No available iPhone 18 Pro on iOS 27.2" >&2
             xcrun simctl list devices available
             exit 1
           fi
-          simulator_state=$(xcrun simctl list devices available --json | jq -r --arg udid "$simulator_udid" '.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-0"][]? | select(.udid == $udid) | .state' | head -n 1)
+          simulator_state=$(xcrun simctl list devices available --json | jq -r --arg udid "$simulator_udid" '.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-2"][]? | select(.udid == $udid) | .state' | head -n 1)
           case "$simulator_state" in
             Shutdown)
               echo "Booting $simulator_udid"
@@ -60,6 +60,9 @@ jobs:
           xcrun simctl bootstatus "$simulator_udid" -b
       - name: Verify
         timeout-minutes: 20
+        env:
+          # iOS 27.0 simulators hang on runner image 20261216.0451 (actions/runner-images#15609).
+          VERIFY_DESTINATION: platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2
         run: scripts/verify.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
