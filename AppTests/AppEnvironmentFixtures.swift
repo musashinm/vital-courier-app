@@ -52,6 +52,9 @@ func waitForCondition(
     if try await condition() { return }
     try await Task.sleep(for: .milliseconds(10))
   }
+  // The last sleep can end past the deadline, after the condition became true.
+  try Task.checkCancellation()
+  if try await condition() { return }
   Issue.record("Timed out waiting for a condition", sourceLocation: sourceLocation)
   throw CancellationError()
 }

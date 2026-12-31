@@ -33,7 +33,8 @@ private struct DatabaseNotHeld: Error {
   let end: HoldEnd
 }
 
-/// Opens a write transaction on a Dispatch thread and holds it until `release` is signalled, or for 10 s at most.
+/// Opens a write transaction on a Dispatch thread and holds it until `release` is signalled, or for 30 s at most,
+/// well above the two 5 s waits a caller makes while holding it, so scheduling delays can't expire the hold.
 /// Returns once the database is held. The task it returns ends with the hold and says how it ended.
 private func holdDatabase(of store: LocalStore, until release: DispatchSemaphore) async throws -> Task<HoldEnd, Never> {
   let (heldSignals, heldSignal) = AsyncStream.makeStream(of: Void.self)
@@ -44,7 +45,7 @@ private func holdDatabase(of store: LocalStore, until release: DispatchSemaphore
         do {
           let waitResult = try store.withWriteTransactionOpen {
             heldSignal.yield()
-            return release.wait(timeout: .now() + 10)
+            return release.wait(timeout: .now() + 30)
           }
           end = waitResult == .success ? .released : .expired
         } catch {
@@ -148,12 +149,13 @@ private func holdDatabase(of store: LocalStore, until release: DispatchSemaphore
       throw error
     }
     release.signal()
-    // Still held until now, so both reads really were waiting at the same time.
-    #expect(await hold.value == .released)
-
-    // Read as soon as `loadMore` returns, so a stale append shows whichever read finishes first.
-    #expect(await olderPage.value == numbers(from: 51, downTo: 2))
+    let olderRows = await olderPage.value
     await reload?.value
+    // Still held until the signal, so both reads really were waiting at the same time.
+    try #require(await hold.value == .released)
+
+    // Read as soon as `loadMore` returned, so a stale append shows whichever read finishes first.
+    #expect(olderRows == numbers(from: 51, downTo: 2))
     #expect(model.runs.map(\.daysWritten) == numbers(from: 51, downTo: 2))
     #expect(!model.reachedEnd)
     #expect(!model.isLoading)
