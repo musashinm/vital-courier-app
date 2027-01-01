@@ -59,12 +59,7 @@ final class SleepSourceModel {
     let environment = self.environment
     Task {
       do {
-        try await Task.detached {
-          let store = try environment.readyStore()
-          try store.setSleepSourcePreference(choice)
-          // The write protected the files (Task 3A); a failure there is saved to run history.
-          environment.recordProtectionFailures(in: store)
-        }.value
+        try await environment.setSleepSourcePreference(choice)
         choiceGeneration += 1
         isSaving = false
         onSaved()
