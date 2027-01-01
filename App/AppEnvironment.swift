@@ -174,8 +174,18 @@ final class AppEnvironment: Sendable {
     }
   }
 
-  /// Settings "Workout source": waits until no run is active and nothing is queued, then saves. A run that read the old choice must not mark a day fresh after the save has dirtied it, or the rebuild would be lost (spec, Duplicates).
+  /// Settings "Sleep source": saved as `saveSourcePreference` does.
+  func setSleepSourcePreference(_ source: String?) async throws {
+    try await saveSourcePreference { try $0.setSleepSourcePreference(source) }
+  }
+
+  /// Settings "Workout source": saved as `saveSourcePreference` does.
   func setWorkoutSourcePreference(_ source: String?) async throws {
+    try await saveSourcePreference { try $0.setWorkoutSourcePreference(source) }
+  }
+
+  /// Waits until no run is active and nothing is queued, then saves. A run that read the old choice must not mark a day fresh after the save has dirtied it, or the rewrite would be lost (Workouts Spec, Duplicates; Sleep Source Save Plan).
+  private func saveSourcePreference(_ save: @escaping @Sendable (LocalStore) throws -> Void) async throws {
     let store: LocalStore
     let coordinator: TriggerCoordinator
     switch storeStateNow {
@@ -186,7 +196,7 @@ final class AppEnvironment: Sendable {
       throw AppEnvironmentError.storeBlocked(errorText)
     }
     try await coordinator.exclusive {
-      try store.setWorkoutSourcePreference(source)
+      try save(store)
       self.recordProtectionFailures(in: store)
     }
   }
